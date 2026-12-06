@@ -58,6 +58,11 @@ html, body, #app {
   border-radius: 12px;
 }
 
+.mesha-win-prompt {
+  height: auto !important;
+  border-radius: 16px;
+}
+
 .mesha-win-title {
   padding: 10px 14px 8px;
   font-size: 12px;
@@ -84,6 +89,55 @@ html, body, #app {
   align-items: center;
   padding: 7px 12px;
   overflow: visible;
+}
+
+.mesha-win-body-prompt {
+  padding: 10px 12px;
+  gap: 8px;
+  overflow: visible;
+}
+
+.mesha-win-body-prompt .m-row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.mesha-win-body-prompt .m-input-wrap {
+  flex: 1;
+  padding: 9px 13px;
+  border-radius: 10px;
+  gap: 9px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mesha-win-body-prompt .m-input-wrap:focus-within {
+  border-color: var(--m-accent);
+  background: rgba(0, 0, 0, 0.36);
+}
+
+.mesha-win-body-prompt .m-input-ico {
+  color: var(--m-accent);
+}
+
+.mesha-win-body-prompt .m-input-ico .mesha-ico {
+  width: 16px;
+  height: 16px;
+}
+
+.mesha-win-body-prompt .m-input {
+  font-size: 14.5px;
+}
+
+.mesha-win-body-prompt .m-btn {
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.mesha-win-body-prompt .m-collapse-body {
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 .mesha-ico {

@@ -70,6 +70,7 @@ export interface WindowConfig {
     x: number;
     y: number;
     decorations?: boolean;
+    anchor?: "bottom";
     glass?: boolean;
     ownerTabId?: string;
     onRender: () => void;
@@ -132,10 +133,16 @@ export class UIShim {
     createWindow(cfg: WindowConfig): string {
         const id = `win_${this.nextWinId++}`;
         const root = document.createElement("div");
-        root.className = `mesha-win${cfg.decorations === false ? " mesha-win-toolbar" : ""}`;
+        const isBottomPrompt = cfg.anchor === "bottom";
+        root.className = `mesha-win${cfg.decorations === false ? (isBottomPrompt ? " mesha-win-prompt" : " mesha-win-toolbar") : ""}`;
         root.style.left = `${cfg.x}px`;
-        root.style.top = `${cfg.y}px`;
-        root.style.width = `${cfg.width}px`;
+        if (isBottomPrompt) {
+            root.style.bottom = "18px";
+            this.layoutBottomPrompt(root, cfg.width, window.innerWidth);
+        } else {
+            root.style.top = `${cfg.y}px`;
+            root.style.width = `${cfg.width}px`;
+        }
         if (cfg.decorations !== false) {
             root.style.height = `${cfg.height}px`;
             const title = document.createElement("div");
@@ -144,7 +151,9 @@ export class UIShim {
             root.appendChild(title);
         }
         const body = document.createElement("div");
-        body.className = cfg.decorations === false ? "mesha-win-body mesha-win-body-toolbar" : "mesha-win-body";
+        body.className = cfg.decorations === false
+            ? (isBottomPrompt ? "mesha-win-body mesha-win-body-prompt" : "mesha-win-body mesha-win-body-toolbar")
+            : "mesha-win-body";
         root.appendChild(body);
         this.rootEl.appendChild(root);
         this.windows.set(id, { id, cfg, root, body });
@@ -161,7 +170,26 @@ export class UIShim {
             } else if (w.cfg.title === "Mesha") {
                 w.root.style.left = `${Math.max(16, Math.round((sw - Math.min(w.cfg.width, sw - 32)) / 2))}px`;
                 w.root.style.width = `${Math.min(w.cfg.width, sw - 32)}px`;
+            } else if (w.cfg.anchor === "bottom") {
+                this.layoutBottomPrompt(w.root, w.cfg.width, sw);
             }
+        }
+    }
+
+    private layoutBottomPrompt(root: HTMLElement, maxWidth: number, sw: number): void {
+        const leftBound = 332;
+        const rightBound = sw - 412;
+        const avail = rightBound - leftBound;
+        if (avail >= 280) {
+            const width = Math.min(maxWidth, avail);
+            const idealX = Math.round((sw - width) / 2);
+            const x = Math.max(leftBound, Math.min(idealX, rightBound - width));
+            root.style.left = `${x}px`;
+            root.style.width = `${width}px`;
+        } else {
+            const width = Math.min(maxWidth, sw - 32);
+            root.style.left = `${Math.max(16, Math.round((sw - width) / 2))}px`;
+            root.style.width = `${width}px`;
         }
     }
 

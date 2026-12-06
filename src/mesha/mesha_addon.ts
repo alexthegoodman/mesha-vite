@@ -2,9 +2,9 @@
 // from the library, shape it with meaningful controls (or let Variation explore sensible
 // alternatives around it), place several together, and export ordinary geometry.
 //
-// Layout: the 3D viewport is the whole window; three frosted panels float over it - the Library
-// and scene outliner on the left, the selected object's Properties on the right, and a slim
-// toolbar at the top. Objects stay procedural: an instance is an object id plus parameter values,
+// Layout: the 3D viewport is the whole window; four frosted panels float over it - the Library
+// and scene outliner on the left, the selected object's Properties on the right, a slim
+// toolbar at the top, and the Yumon AI Scene Prompt bar at the bottom-center. Objects stay procedural: an instance is an object id plus parameter values,
 // and geometry is re-evaluated (cached) whenever they change.
 
 import { identity4, type Vec3, type Bounds } from "./mesha_mesh";
@@ -796,25 +796,25 @@ function exportScene(path?: string): { success: boolean; path: string | null; er
 
 // --- UI ------------------------------------------------------------------------------------------
 
-let libraryWindow = "", propsWindow = "", toolbarWindow = "";
+let libraryWindow = "", propsWindow = "", toolbarWindow = "", promptWindow = "";
 let verifyReport: string | null = null;
 
 function renderToolbar(): void {
     const id = toolbarWindow;
     W.horizontal(id, () => {
         W.label(id, { text: Icons.label("shapes", "Mesha"), bold: true, fontSize: 16, color: ACCENT });
-        W.spacer(id, 10);
+        W.spacer(id, 4);
         W.button(id, { id: "mesha-undo", text: Icons.get("arrow-counter-clockwise"), tooltip: "Undo", shortcut: "Ctrl+Z", disabled: !undoStack.length, onClick: undo, frame: false });
         W.button(id, { id: "mesha-redo", text: Icons.get("arrow-clockwise"), tooltip: "Redo", shortcut: "Ctrl+Shift+Z", disabled: !redoStack.length, onClick: redo, frame: false });
-        W.spacer(id, 6);
+        W.spacer(id, 4);
         W.button(id, { id: "mesha-frame", text: Icons.label("arrows-out-cardinal", "Frame"), tooltip: "Frame the selection", shortcut: "F", onClick: () => frame(true), frame: false });
         W.segmented(id, {
             id: "mesha-studio", options: STUDIO_PRESETS.map(p => p.label), selectedIndex: studioIndex, compact: true, accent: ACCENT,
             onChange: v => { studioIndex = Number(v); applyStudio(); saveSession(); },
         });
-        W.spacer(id, 6);
+        W.spacer(id, 4);
         W.button(id, { id: "mesha-export", text: Icons.label("export", "Export GLB"), accent: ACCENT, tooltip: "Every object as ordinary meshes, one per material", onClick: () => exportScene() });
-        W.spacer(id, 12);
+        W.spacer(id, 4);
         W.knob(id, {
             id: "mesha-zoom-strength", label: "Zoom", value: zoomStrength, min: 0.1, max: 3, size: "small",
             defaultValue: 1, unit: "x", step: 0.1, decimals: 1,
@@ -939,43 +939,42 @@ async function prepareSceneFromPrompt(): Promise<void> {
     }
 }
 
-function renderLibrary(): void {
-    const id = libraryWindow;
-    W.label(id, { text: "Scene Prompt (Yumon AI)", bold: true, fontSize: 15 });
-    W.card(id, { id: "mesha-scene-prompt-card", padding: 8, radius: 10 }, () => {
+function renderPromptBar(): void {
+    const id = promptWindow;
+    if (sceneGenStatus) W.label(id, { text: sceneGenStatus, color: DIM, wrap: true });
+    if (sceneGherkinLog) {
+        W.collapsingHeader(id, "Mesha Gherkin", () => {
+            W.label(id, { text: sceneGherkinLog, monospace: true, wrap: true, color: DIM });
+        }, "mesha-gherkin-preview", false);
+    }
+    W.horizontal(id, () => {
         W.textInput(id, {
             id: "mesha-scene-prompt",
             label: Icons.get("sparkle"),
             value: scenePrompt,
-            placeholder: "Describe a scene (e.g. a cozy sidewalk cafe)…",
+            placeholder: "Describe a scene for Yumon AI (e.g. a cozy sidewalk cafe)…",
             onChange: v => { scenePrompt = v; },
             onSubmit: () => { void prepareSceneFromPrompt(); },
         });
-        W.horizontal(id, () => {
-            W.button(id, {
-                id: "mesha-scene-prepare",
-                text: Icons.label("sparkle", sceneGenerating ? "Stop" : "Prepare Scene"),
-                accent: ACCENT,
-                onClick: () => { void prepareSceneFromPrompt(); },
-            });
-            if (sceneGherkinLog && !sceneGenerating) {
-                W.button(id, {
-                    id: "mesha-scene-reapply",
-                    text: "Re-apply",
-                    tooltip: "Re-parse the generated Mesha Gherkin",
-                    onClick: () => applyGherkinScene(sceneGherkinLog),
-                });
-            }
+        W.button(id, {
+            id: "mesha-scene-prepare",
+            text: Icons.label("sparkle", sceneGenerating ? "Stop" : "Prepare Scene"),
+            accent: ACCENT,
+            onClick: () => { void prepareSceneFromPrompt(); },
         });
-        if (sceneGenStatus) W.label(id, { text: sceneGenStatus, color: DIM, wrap: true });
-        if (sceneGherkinLog) {
-            W.collapsingHeader(id, { id: "mesha-gherkin-preview", label: "Mesha Gherkin", defaultOpen: false }, () => {
-                W.label(id, { text: sceneGherkinLog, monospace: true, wrap: true, color: DIM });
+        if (sceneGherkinLog && !sceneGenerating) {
+            W.button(id, {
+                id: "mesha-scene-reapply",
+                text: "Re-apply",
+                tooltip: "Re-parse the generated Mesha Gherkin",
+                onClick: () => applyGherkinScene(sceneGherkinLog),
             });
         }
     });
-    W.spacer(id, 6);
-    W.separator(id);
+}
+
+function renderLibrary(): void {
+    const id = libraryWindow;
     W.label(id, { text: "Scenes", bold: true, fontSize: 15 });
     for (const def of SCENES) {
         const active = scene.generator?.sceneId === def.id;
@@ -1227,7 +1226,8 @@ function setupUI(): void {
     });
     libraryWindow = createMeshaWindow({ title: "Library", width: 300, height: sh - 96, x: 16, y: 80, glass: true, onRender: renderLibrary });
     propsWindow = createMeshaWindow({ title: "Properties", width: 380, height: sh - 96, x: sw - 396, y: 80, glass: true, onRender: renderProperties });
-    toolbarWindow = createMeshaWindow({ title: "Mesha", width: 980, height: 96, x: Math.round((sw - 980) / 2), y: 14, decorations: false, glass: true, onRender: renderToolbar });
+    toolbarWindow = createMeshaWindow({ title: "Mesha", width: 1100, height: 96, x: Math.round((sw - 980) / 2), y: 14, decorations: false, glass: true, onRender: renderToolbar });
+    promptWindow = createMeshaWindow({ title: "Scene Prompt", width: 720, height: 64, x: Math.round((sw - 720) / 2), y: sh - 82, decorations: false, anchor: "bottom", glass: true, onRender: renderPromptBar });
 }
 
 // --- MCP tools -----------------------------------------------------------------------------------
