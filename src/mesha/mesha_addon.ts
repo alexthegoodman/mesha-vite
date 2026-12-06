@@ -20,7 +20,7 @@ import { fuzz, acceptanceText } from "./mesha_verify";
 import { contactShadowMap } from "./mesha_raster";
 import { MESHA_SHADER, STUDIO_PRESETS, STUDIO_FLOATS, ITEM_FLOATS, packStudio } from "./mesha_shader";
 import { dynamicOf, type Simulator } from "./mesha_dynamics";
-import type { IconName } from "../../icon_names";
+import type { IconName } from "../shim/entropy";
 import { claimView, orbitView, seedOrbit } from "../shared_view";
 
 const APP = "Mesha";

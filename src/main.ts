@@ -1,60 +1,33 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import "./style.css";
+import { WebGPUHost } from "./shim/webgpu";
+import { UIShim } from "./shim/ui";
+import { installEntropyShim } from "./shim/entropy";
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+async function boot(): Promise<void> {
+    const app = document.querySelector<HTMLDivElement>("#app")!;
+    app.innerHTML = "";
 
-<div class="ticks"></div>
+    const canvas = document.createElement("canvas");
+    canvas.className = "mesha-canvas";
+    app.appendChild(canvas);
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+    const gpu = new WebGPUHost(canvas);
+    try {
+        await gpu.init();
+    } catch (err) {
+        const msg = document.createElement("div");
+        msg.className = "mesha-error";
+        msg.innerHTML = `<h2>WebGPU Unavailable</h2><p>${(err as Error).message}</p>`;
+        app.appendChild(msg);
+        return;
+    }
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+    const ui = new UIShim(app);
+    const { start } = installEntropyShim(gpu, ui);
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+    // Dynamic import so globalThis.Entropy and GPUDevice are ready before mesha_addon executes.
+    await import("./mesha/mesha_addon");
+    start();
+}
+
+void boot();
