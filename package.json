@@ -14,6 +14,8 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "gl-matrix": "^3.4.4"
+    "@types/node": "^26.6.6",
+    "gl-matrix": "^3.4.4",
+    "hyperfield": "^0.2.0"
   }
 }
