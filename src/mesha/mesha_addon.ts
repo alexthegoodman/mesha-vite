@@ -11,6 +11,7 @@ import { identity4, type Vec3, type Bounds } from "./mesha_mesh";
 import { sphere } from "./mesha_primitives";
 import { type ObjectDef, type ParamDef, type ParamSpace, type ParamValues, type Evaluation, defaultValues, resolveParams, isParamVisible, objectParamRange, materialChoices, ruleViolations } from "./mesha_object";
 import { type SceneDef, evaluateScene, mergeScene } from "./mesha_scene_def";
+import { compileMeshaGherkin } from "./mesha_gherkin";
 import { SCENES, lookupScene } from "./scenes";
 import { MATERIAL_BY_ID } from "./mesha_materials";
 import { lookupObject, LIBRARY } from "./library";
@@ -81,6 +82,11 @@ let variationAmount = 0.45;
 let variationSeed = 1;
 let libraryQuery = "";
 let libraryCategory = "All";
+let scenePrompt = "";
+let sceneGenerating = false;
+let sceneAbort: AbortController | null = null;
+let sceneGenStatus = "";
+let sceneGherkinLog = "";
 let statusMessage = "Pick something from the library to begin.";
 let lastVariation: string[] = [];
 
@@ -823,8 +829,153 @@ function renderToolbar(): void {
     });
 }
 
+function applyGherkinScene(gherkin: string): void {
+    const compiled = compileMeshaGherkin(gherkin, () => Entropy.generateUUID());
+    if (!compiled.instances.length) {
+        statusMessage = compiled.warnings[0] ?? "No objects were parsed from the generated Gherkin.";
+        return;
+    }
+    beginEdit(`AI Scene: ${compiled.title}`);
+    for (const i of scene.instances) removeLive(i.id);
+    scene.instances = [];
+    scene.locks = {};
+    scene.selectedId = null;
+    scene.generator = null;
+    if (gizmoId) { Entropy.Gizmo.hide(gizmoId); gizmoId = null; }
+    for (const inst of compiled.instances) {
+        scene.instances.push(inst);
+        scene.locks[inst.id] = [];
+        dirty.add(inst.id);
+    }
+    if (compiled.lighting) {
+        const s = STUDIO_PRESETS.findIndex(x => x.id === compiled.lighting);
+        if (s >= 0 && s !== studioIndex) { studioIndex = s; applyStudio(); }
+    }
+    groundDirty = true;
+    commitEdit();
+    pendingFrame = 3;
+    pendingFrameAll = true;
+    const warn = compiled.warnings.length ? ` (${compiled.warnings.length} skipped)` : "";
+    statusMessage = `Prepared "${compiled.title}": ${compiled.instances.length} objects${warn}.`;
+}
+
+function buildMeshaGherkinPrompt(raw: string): string {
+    const trimmed = raw.trim();
+    if (/^feature:/i.test(trimmed)) return trimmed;
+    const cleanTitle = trimmed.replace(/[^a-zA-Z0-9 ]+/g, " ").trim().split(/\s+/).slice(0, 4).join(" ") || "Generated Scene";
+    return `Feature: ${cleanTitle}\nA 3D scene of ${trimmed}\n\nBackground:\n`;
+}
+
+async function prepareSceneFromPrompt(): Promise<void> {
+    if (sceneGenerating) {
+        sceneAbort?.abort();
+        sceneAbort = null;
+        sceneGenerating = false;
+        sceneGenStatus = "Cancelled.";
+        return;
+    }
+    const raw = scenePrompt.trim();
+    if (!raw) {
+        sceneGenStatus = "Type a scene description first.";
+        return;
+    }
+    const prompt = buildMeshaGherkinPrompt(raw);
+    const ctrl = new AbortController();
+    sceneAbort = ctrl;
+    sceneGenerating = true;
+    sceneGenStatus = "Generating scene Gherkin…";
+    sceneGherkinLog = prompt;
+
+    try {
+        const res = await fetch("/api/studio/run/stream", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ specialist: "mesha_3d", text: prompt, maxTokens: 450, temperature: 0 }),
+            signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) {
+            const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+            throw new Error(err.error ?? `HTTP ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let eventName = "";
+        let generated = "";
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() ?? "";
+            for (const line of lines) {
+                if (line.startsWith("event:")) eventName = line.slice(6).trim();
+                else if (line.startsWith("data:")) {
+                    const data = JSON.parse(line.slice(5).trim());
+                    if (eventName === "text") {
+                        generated = data.text ?? "";
+                        sceneGherkinLog = prompt + generated;
+                    } else if (eventName === "error") {
+                        throw new Error(data.error ?? "Generation failed");
+                    } else if (eventName === "done") {
+                        generated = data.text ?? generated;
+                        const full = prompt + generated;
+                        sceneGherkinLog = full;
+                        applyGherkinScene(full);
+                        sceneGenStatus = `Done (${data.tokens ?? "?"} tokens, ${Math.round(data.msPerToken ?? 0)} ms/tok)`;
+                    }
+                }
+            }
+        }
+    } catch (e: any) {
+        if (e?.name !== "AbortError") {
+            sceneGenStatus = `Error: ${e?.message ?? String(e)}`;
+            statusMessage = sceneGenStatus;
+        }
+    } finally {
+        if (sceneAbort === ctrl) sceneAbort = null;
+        sceneGenerating = false;
+    }
+}
+
 function renderLibrary(): void {
     const id = libraryWindow;
+    W.label(id, { text: "Scene Prompt (Yumon AI)", bold: true, fontSize: 15 });
+    W.card(id, { id: "mesha-scene-prompt-card", padding: 8, radius: 10 }, () => {
+        W.textInput(id, {
+            id: "mesha-scene-prompt",
+            label: Icons.get("sparkle"),
+            value: scenePrompt,
+            placeholder: "Describe a scene (e.g. a cozy sidewalk cafe)…",
+            onChange: v => { scenePrompt = v; },
+            onSubmit: () => { void prepareSceneFromPrompt(); },
+        });
+        W.horizontal(id, () => {
+            W.button(id, {
+                id: "mesha-scene-prepare",
+                text: Icons.label("sparkle", sceneGenerating ? "Stop" : "Prepare Scene"),
+                accent: ACCENT,
+                onClick: () => { void prepareSceneFromPrompt(); },
+            });
+            if (sceneGherkinLog && !sceneGenerating) {
+                W.button(id, {
+                    id: "mesha-scene-reapply",
+                    text: "Re-apply",
+                    tooltip: "Re-parse the generated Mesha Gherkin",
+                    onClick: () => applyGherkinScene(sceneGherkinLog),
+                });
+            }
+        });
+        if (sceneGenStatus) W.label(id, { text: sceneGenStatus, color: DIM, wrap: true });
+        if (sceneGherkinLog) {
+            W.collapsingHeader(id, { id: "mesha-gherkin-preview", label: "Mesha Gherkin", defaultOpen: false }, () => {
+                W.label(id, { text: sceneGherkinLog, monospace: true, wrap: true, color: DIM });
+            });
+        }
+    });
+    W.spacer(id, 6);
+    W.separator(id);
     W.label(id, { text: "Scenes", bold: true, fontSize: 15 });
     for (const def of SCENES) {
         const active = scene.generator?.sceneId === def.id;

@@ -335,7 +335,7 @@ export class UIShim {
             sp.textContent = opts.label ?? "";
         },
 
-        textInput: (_winId: string, opts: { id?: string; label?: string; value: string; onChange?: (v: string) => void }) => {
+        textInput: (_winId: string, opts: { id?: string; label?: string; value: string; placeholder?: string; onChange?: (v: string) => void; onSubmit?: () => void }) => {
             const key = opts.id ?? this.nextAutoKey("txt");
             const wrap = this.acquire<HTMLDivElement>(key, "div", "m-input-wrap", w => {
                 const lbl = document.createElement("span");
@@ -343,16 +343,23 @@ export class UIShim {
                 const inp = document.createElement("input");
                 inp.type = "text";
                 inp.className = "m-input";
-                inp.placeholder = "Search library…";
+                inp.placeholder = opts.placeholder ?? "Search library…";
                 w.append(lbl, inp);
             });
             const lbl = wrap.firstElementChild as HTMLSpanElement;
             const inp = wrap.lastElementChild as HTMLInputElement;
+            if (opts.placeholder !== undefined && inp.placeholder !== opts.placeholder) inp.placeholder = opts.placeholder;
             setContentWithIcons(lbl, opts.label ?? "");
             if (document.activeElement !== inp && inp.value !== (opts.value ?? "")) {
                 inp.value = opts.value ?? "";
             }
             inp.oninput = () => opts.onChange?.(inp.value);
+            inp.onkeydown = (e) => {
+                if (e.key === "Enter" && opts.onSubmit) {
+                    e.preventDefault();
+                    opts.onSubmit();
+                }
+            };
         },
 
         dropdown: (_winId: string, opts: { id?: string; label?: string; options: string[]; selectedIndex: number; onChange?: (idx: number) => void }) => {

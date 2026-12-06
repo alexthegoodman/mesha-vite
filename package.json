@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node server/main.ts",
+    "link:mesha": "node scripts/link-yumon.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },
@@ -16,6 +18,7 @@
   "dependencies": {
     "@types/node": "^26.6.6",
     "gl-matrix": "^3.4.4",
-    "hyperfield": "^0.2.0"
+    "hyperfield": "^0.2.0",
+    "webgpu": "^0.6.2"
   }
 }

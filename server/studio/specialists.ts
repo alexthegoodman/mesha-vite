@@ -8,7 +8,7 @@
 
 export type SpecialistId =
   | "router" | "summarizer" | "extractor" | "categorizer"
-  | "idea" | "ml_arch" | "game_logic" | "crud_api" | "ui_logic" | "short_article" | "motion_video" | "asset_3d";
+  | "idea" | "ml_arch" | "game_logic" | "crud_api" | "ui_logic" | "short_article" | "motion_video" | "asset_3d" | "mesha_3d";
 
 export interface Specialist {
   id: SpecialistId;
@@ -31,6 +31,7 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
   short_article: studio("short_article", "gherkin"),
   motion_video: studio("motion_video", "gherkin"),
   asset_3d: studio("asset_3d", "gherkin"),
+  mesha_3d: studio("mesha_3d", "gherkin"),
 };
 
 /** The summary styles, extraction schemas and categories the models were trained on. */

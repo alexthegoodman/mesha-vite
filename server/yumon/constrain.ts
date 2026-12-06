@@ -84,8 +84,8 @@ function template(key: string, text: string, table?: SlotTable[string]): Templat
     if (/^\{\w+\}$/.test(part)) {
       const name = part.slice(1, -1);
       const seen = table?.[name];
-      // {part} / {parent} are bound per scenario (see bound), never to the training names.
-      const closed = seen && "values" in seen && name !== "part" && name !== "parent";
+      // {part} / {item} / {parent} are bound per scenario (see bound), never to the training names.
+      const closed = seen && "values" in seen && name !== "part" && name !== "item" && name !== "parent";
       segs.push(closed ? seen.values : seen && "words" in seen ? { words: seen.words, chars: seen.chars ? new Set(seen.chars) : null } : FREE);
       slotOf.push(name);
       slots.push(name);
@@ -109,7 +109,7 @@ export function compileGrammar(templates: Record<string, string>, slots?: SlotTa
     else if (key.startsWith("g.")) g.steps.g.push(t());
     else if (key.startsWith("w.")) g.steps.w.push(t());
   }
-  g.parts = g.titles.some((t) => t.slots.includes("part"));
+  g.parts = g.titles.some((t) => t.slots.includes("part") || t.slots.includes("item"));
   return g;
 }
 
@@ -171,29 +171,29 @@ const isTitle = (line: string) => /^scenario:/.test(line);
 function partSoFar(g: CompiledGrammar, line: string): string | null {
   for (const t of g.titles) {
     const last = t.segs.length - 1;
-    if (t.slotOf[last] !== "part" || t.slots.length !== 1) continue;
+    if ((t.slotOf[last] !== "part" && t.slotOf[last] !== "item") || t.slots.length !== 1) continue;
     const head = t.segs.slice(0, last).join("");
     if (line.length > head.length && line.startsWith(head)) return line.slice(head.length).trimStart() || null;
   }
   return null;
 }
 
-/** The {part} of a complete title line, or null. */
+/** The {part} or {item} of a complete title line, or null. */
 function titlePart(g: CompiledGrammar, line: string): string | null {
   if (!g.parts) return null;
   for (const t of g.titles) {
-    const i = t.slots.indexOf("part");
+    const i = t.slots.indexOf("part") >= 0 ? t.slots.indexOf("part") : t.slots.indexOf("item");
     const m = i < 0 ? null : t.re.exec(line);
     if (m) return m[i + 1].trim();
   }
   return null;
 }
 
-/** A step template's segs, {part} / {parent} bound to the state when the grammar names parts. */
+/** A step template's segs, {part} / {item} / {parent} bound to the state when the grammar names parts. */
 function bound(g: CompiledGrammar, st: State, t: Template): Seg[] {
-  if (!g.parts || !t.slots.some((n) => (n === "part" && st.part !== null) || n === "parent")) return t.segs;
+  if (!g.parts || !t.slots.some((n) => ((n === "part" || n === "item") && st.part !== null) || n === "parent")) return t.segs;
   return t.segs.map((seg, i) => {
-    if (t.slotOf[i] === "part" && st.part !== null) return st.part;
+    if ((t.slotOf[i] === "part" || t.slotOf[i] === "item") && st.part !== null) return st.part;
     if (t.slotOf[i] === "parent") return st.names.filter((n) => n !== st.part);
     return seg;
   });
