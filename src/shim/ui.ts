@@ -161,9 +161,19 @@ export class UIShim {
     }
 
     layoutOnResize(sw: number, sh: number): void {
+        const availLeft = Math.max(360, sh - 96);
+        const gap = 12;
+        const sceneH = Math.max(180, Math.min(300, Math.round((availLeft - gap) * 0.34)));
+        const libraryY = 80 + sceneH + gap;
+        const libraryH = Math.max(180, availLeft - sceneH - gap);
+
         for (const w of this.windows.values()) {
-            if (w.cfg.title === "Library") {
-                w.root.style.height = `${Math.max(240, sh - 96)}px`;
+            if (w.cfg.title === "Scene") {
+                w.root.style.top = "80px";
+                w.root.style.height = `${sceneH}px`;
+            } else if (w.cfg.title === "Library") {
+                w.root.style.top = `${libraryY}px`;
+                w.root.style.height = `${libraryH}px`;
             } else if (w.cfg.title === "Properties") {
                 w.root.style.left = `${Math.max(16, sw - w.cfg.width - 16)}px`;
                 w.root.style.height = `${Math.max(240, sh - 96)}px`;

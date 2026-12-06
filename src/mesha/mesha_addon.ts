@@ -2,9 +2,9 @@
 // from the library, shape it with meaningful controls (or let Variation explore sensible
 // alternatives around it), place several together, and export ordinary geometry.
 //
-// Layout: the 3D viewport is the whole window; four frosted panels float over it - the Library
-// and scene outliner on the left, the selected object's Properties on the right, a slim
-// toolbar at the top, and the Yumon AI Scene Prompt bar at the bottom-center. Objects stay procedural: an instance is an object id plus parameter values,
+// Layout: the 3D viewport is the whole window; five frosted panels float over it - the Scene
+// outliner (top-left) and Library (bottom-left), the selected object's Properties on the right,
+// a slim toolbar at the top, and the Yumon AI Scene Prompt bar at the bottom-center. Objects stay procedural: an instance is an object id plus parameter values,
 // and geometry is re-evaluated (cached) whenever they change.
 
 import { identity4, type Vec3, type Bounds } from "./mesha_mesh";
@@ -73,7 +73,7 @@ let pipelineId = "";
 let studioBuffer = "";
 let studioIndex = 0;
 let zoomStrength = 1;
-let baseZoomSpeed = 0.05;
+let baseZoomSpeed = 1;
 const GROUND_MESH_ID = Entropy.generateUUID();
 const BACKDROP_MESH_ID = Entropy.generateUUID();
 let groundItemBuffer = "";
@@ -83,6 +83,8 @@ let variationSeed = 1;
 let libraryQuery = "";
 let libraryCategory = "All";
 let scenePrompt = "";
+const TEMP_PRESETS = [0, 0.1, 0.2, 0.3] as const;
+let sceneTempIndex = 0;
 let sceneGenerating = false;
 let sceneAbort: AbortController | null = null;
 let sceneGenStatus = "";
@@ -455,7 +457,6 @@ function frame(onlySelected = true, zoom = 1, focus?: number): void {
     orbitTarget = c;
     const p: Vec3 = [c[0] + dir[0] * d, c[1] + dir[1] * d, c[2] + dir[2] * d];
     Entropy.Camera.setTransform(p, c);
-    baseZoomSpeed = Math.max(0.2, r);
     enableOrbit(c, p);
 }
 
@@ -796,7 +797,7 @@ function exportScene(path?: string): { success: boolean; path: string | null; er
 
 // --- UI ------------------------------------------------------------------------------------------
 
-let libraryWindow = "", propsWindow = "", toolbarWindow = "", promptWindow = "";
+let libraryWindow = "", sceneWindow = "", propsWindow = "", toolbarWindow = "", promptWindow = "";
 let verifyReport: string | null = null;
 
 function renderToolbar(): void {
@@ -871,6 +872,7 @@ async function prepareSceneFromPrompt(): Promise<void> {
         sceneAbort?.abort();
         sceneAbort = null;
         sceneGenerating = false;
+        Entropy.setFrameThrottle?.(0);
         sceneGenStatus = "Cancelled.";
         return;
     }
@@ -883,6 +885,7 @@ async function prepareSceneFromPrompt(): Promise<void> {
     const ctrl = new AbortController();
     sceneAbort = ctrl;
     sceneGenerating = true;
+    Entropy.setFrameThrottle?.(100); // ~10 FPS during generation so Dawn WebGPU isn't starved
     sceneGenStatus = "Generating scene Gherkin…";
     sceneGherkinLog = prompt;
 
@@ -890,7 +893,7 @@ async function prepareSceneFromPrompt(): Promise<void> {
         const res = await fetch("/api/studio/run/stream", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ specialist: "mesha_3d", text: prompt, maxTokens: 450, temperature: 0 }),
+            body: JSON.stringify({ specialist: "mesha_3d", text: prompt, maxTokens: 450, temperature: TEMP_PRESETS[sceneTempIndex] }),
             signal: ctrl.signal,
         });
         if (!res.ok || !res.body) {
@@ -936,6 +939,7 @@ async function prepareSceneFromPrompt(): Promise<void> {
     } finally {
         if (sceneAbort === ctrl) sceneAbort = null;
         sceneGenerating = false;
+        Entropy.setFrameThrottle?.(0);
     }
 }
 
@@ -970,6 +974,16 @@ function renderPromptBar(): void {
                 onClick: () => applyGherkinScene(sceneGherkinLog),
             });
         }
+        W.label(id, { text: "Temp", color: DIM });
+        W.segmented(id, {
+            id: "mesha-scene-temp",
+            options: TEMP_PRESETS.map(t => `${t}`),
+            selectedIndex: sceneTempIndex,
+            compact: true,
+            accent: ACCENT,
+            tooltip: "Sampling temperature (0 = deterministic, higher = more varied)",
+            onChange: v => { sceneTempIndex = Number(v); },
+        });
     });
 }
 
@@ -1015,10 +1029,11 @@ function renderLibrary(): void {
             W.button(id, { id: `mesha-add-${def.id}`, text: Icons.label("plus", "Add"), onClick: () => addObject(def.id), minWidth: 80 });
         });
     }
-    W.spacer(id, 8);
-    W.separator(id);
-    W.label(id, { text: "Scene", bold: true, fontSize: 15 });
-    if (!scene.instances.length) W.label(id, { text: "Empty. Add an object above.", color: DIM });
+}
+
+function renderSceneOutliner(): void {
+    const id = sceneWindow;
+    if (!scene.instances.length) W.label(id, { text: "Empty. Add an object from the Library or describe a scene below.", color: DIM, wrap: true });
     W.treeView(id, {
         id: "mesha-outliner",
         nodes: scene.instances.map(i => ({ id: i.id, label: i.name ?? defOf(i).name, depth: 0, selected: i.id === scene.selectedId, icon: Icons.get(OBJECT_ICONS[i.objectId] ?? "cube"), detail: `${(live.get(i.id)?.baked.evaluation.stats.triangles ?? 0).toLocaleString()} tris` })),
@@ -1224,7 +1239,13 @@ function setupUI(): void {
         itemSpacing: 7,
         buttonPadding: [10, 5],
     });
-    libraryWindow = createMeshaWindow({ title: "Library", width: 300, height: sh - 96, x: 16, y: 80, glass: true, onRender: renderLibrary });
+    const availLeft = Math.max(360, sh - 96);
+    const leftGap = 12;
+    const sceneH = Math.max(180, Math.min(300, Math.round((availLeft - leftGap) * 0.34)));
+    const libraryY = 80 + sceneH + leftGap;
+    const libraryH = Math.max(180, availLeft - sceneH - leftGap);
+    sceneWindow = createMeshaWindow({ title: "Scene", width: 300, height: sceneH, x: 16, y: 80, glass: true, onRender: renderSceneOutliner });
+    libraryWindow = createMeshaWindow({ title: "Library", width: 300, height: libraryH, x: 16, y: libraryY, glass: true, onRender: renderLibrary });
     propsWindow = createMeshaWindow({ title: "Properties", width: 380, height: sh - 96, x: sw - 396, y: 80, glass: true, onRender: renderProperties });
     toolbarWindow = createMeshaWindow({ title: "Mesha", width: 1100, height: 96, x: Math.round((sw - 980) / 2), y: 14, decorations: false, glass: true, onRender: renderToolbar });
     promptWindow = createMeshaWindow({ title: "Scene Prompt", width: 720, height: 64, x: Math.round((sw - 720) / 2), y: sh - 82, decorations: false, anchor: "bottom", glass: true, onRender: renderPromptBar });

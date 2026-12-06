@@ -73,6 +73,7 @@ export function installEntropyShim(gpu: WebGPUHost, ui: UIShim): {
         },
     };
 
+    let throttleIntervalMs = 0;
     const EntropyObj = {
         Addon: {
             register: (_meta: unknown) => addonApi,
@@ -126,6 +127,7 @@ export function installEntropyShim(gpu: WebGPUHost, ui: UIShim): {
         Icons,
         generateUUID: () => crypto.randomUUID(),
         setGameMode: (_on: boolean) => {},
+        setFrameThrottle: (ms: number) => { throttleIntervalMs = Math.max(0, ms); },
         println: (msg: string) => console.log(msg),
     };
 
@@ -136,10 +138,14 @@ export function installEntropyShim(gpu: WebGPUHost, ui: UIShim): {
     return {
         start: () => {
             for (const cb of initCbs) cb();
-            const tick = () => {
-                for (const cb of updateCbs) cb();
-                ui.renderAll();
-                gpu.render();
+            let lastFrame = -Infinity;
+            const tick = (now: number) => {
+                if (throttleIntervalMs <= 0 || now - lastFrame >= throttleIntervalMs) {
+                    lastFrame = now;
+                    for (const cb of updateCbs) cb();
+                    ui.renderAll();
+                    gpu.render();
+                }
                 requestAnimationFrame(tick);
             };
             requestAnimationFrame(tick);

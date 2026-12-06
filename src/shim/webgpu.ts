@@ -103,7 +103,7 @@ export class WebGPUHost {
         distance: 2.8,
         yaw: 0.93,
         pitch: 0.29,
-        zoomSpeed: 0.05,
+        zoomSpeed: 1,
         panSpeed: 0.005,
         options: { addonName: "Mesha" },
     };
@@ -299,7 +299,7 @@ export class WebGPUHost {
 
         this.canvas.addEventListener("wheel", e => {
             e.preventDefault();
-            const factor = Math.exp(e.deltaY * 0.0012 * Math.max(0.2, this.orbitState.zoomSpeed * 20));
+            const factor = Math.exp(e.deltaY * 0.0012 * Math.max(0.1, this.orbitState.zoomSpeed));
             this.orbitState.distance = Math.max(0.15, Math.min(250, this.orbitState.distance * factor));
             this.syncCameraFromOrbit();
         }, { passive: false });
