@@ -178,6 +178,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Which way uv.y runs across the screen-space surface: along a hair strand (taken here, in
     // uniform control flow, where derivatives are defined).
     let t_raw = dpdx(in.world_pos) * dpdy(in.uv.y) - dpdy(in.world_pos) * dpdx(in.uv.y);
+    let fw_p = fwidth(in.world_pos);
     var n = raw / max(nlen, 0.0001);
     let v = normalize(camera.view_pos.xyz - in.world_pos);
     let p = in.world_pos;
@@ -196,7 +197,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let shadow = in.color.a;
         var floor_col = studio.ground.rgb * (1.0 - 0.62 * shadow);
         let g = p.xz;
-        let w = fwidth(g) * 1.2;
+        let w = fw_p.xz * 1.2;
         let minor = abs(fract(g * 4.0 - 0.5) - 0.5) / max(w * 4.0, vec2<f32>(0.0001));
         let major = abs(fract(g - 0.5) - 0.5) / max(w, vec2<f32>(0.0001));
         let line_minor = 1.0 - clamp(min(minor.x, minor.y), 0.0, 1.0);
@@ -285,7 +286,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         var t = vec3<f32>(1.0, 0.0, 0.0);
         if (abs(n.y) < 0.85) { t = normalize(cross(n, vec3<f32>(0.0, 1.0, 0.0))); }
         let s = dot(p, t) * 82.0;
-        let fade = clamp(1.4 - fwidth(s) * 0.45, 0.0, 1.0);
+        let fade = clamp(1.4 - dot(fw_p, abs(t)) * 82.0 * 0.45, 0.0, 1.0);
         n = normalize(n + t * sin(s) * 0.42 * fade);
         base = base * (0.93 + 0.07 * cos(s) * fade);
     } else if (pattern == 15) {
@@ -295,7 +296,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (abs(n.y) < 0.7) { u = dot(p, normalize(cross(n, vec3<f32>(0.0, 1.0, 0.0)))); w = p.y; }
         let g = vec2<f32>(u / 1.2, w / 0.8);
         let e = min(fract(g), 1.0 - fract(g)) * vec2<f32>(1.2, 0.8);
-        let fw = max(fwidth(g) * vec2<f32>(1.2, 0.8), vec2<f32>(0.0001));
+        let fw = max(vec2<f32>(length(fw_p)), vec2<f32>(0.0001));
         let seam = 1.0 - clamp(min(e.x / (fw.x + 0.006), e.y / (fw.y + 0.006)), 0.0, 1.0);
         base = base * (0.96 + 0.08 * hash3(vec3<f32>(floor(g), 0.5))) * (1.0 - 0.5 * seam);
     } else if (pattern == 17) {
@@ -331,7 +332,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     } else if (pattern == 20) {
         // Denim: a diagonal twill and pale weft flecks.
         let s2 = dot(p, normalize(vec3<f32>(1.0, 1.0, 0.55))) * 1300.0;
-        let fade = clamp(1.4 - fwidth(s2) * 0.45, 0.0, 1.0);
+        let fade = clamp(1.4 - dot(fw_p, abs(normalize(vec3<f32>(1.0, 1.0, 0.55)))) * 1300.0 * 0.45, 0.0, 1.0);
         base = base * (0.9 + 0.1 * sin(s2) * fade) * (0.88 + 0.22 * fbm(p * 18.0));
         base = mix(base, vec3<f32>(0.55, 0.6, 0.68) * base * 2.2, smoothstep(0.7, 0.9, vnoise(p * 420.0)) * 0.25);
         sheen = 0.2;
@@ -349,7 +350,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (abs(n.y) < 0.85) { u = dot(p, normalize(cross(n, vec3<f32>(0.0, 1.0, 0.0)))); }
         let su = u * 260.0;
         let sv = p.y * 200.0 + abs(fract(su) - 0.5) * 1.6;
-        let fade = clamp(1.4 - max(fwidth(su), fwidth(sv)) * 0.5, 0.0, 1.0);
+        let fade = clamp(1.4 - max(length(fw_p.xz) * 260.0, fw_p.y * 200.0) * 0.5, 0.0, 1.0);
         let stitch = abs(fract(sv) - 0.5) * 2.0;
         base = base * (1.0 - 0.22 * smoothstep(0.55, 1.0, stitch) * fade) * (0.92 + 0.12 * fbm(p * 24.0));
         sheen = 0.45;
