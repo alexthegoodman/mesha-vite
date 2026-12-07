@@ -28,24 +28,46 @@ export const STUDIO_PRESETS: StudioLighting[] = [
     { id: "toxic", label: "Toxic haze", keyDir: [-0.3, 0.55, -0.78], keyColor: [0.86, 1, 0.62], keyIntensity: 1.9, fillDir: [0.5, 0.4, 0.7], fillIntensity: 0.3, skyTop: [0.15, 0.18, 0.12], skyHorizon: [0.5, 0.57, 0.36], ground: [0.27, 0.3, 0.22], exposure: 1.0 },
 ];
 
-/** Floats in the shared Studio uniform (7 vec4). */
-export const STUDIO_FLOATS = 28;
+export interface PointLightDef {
+    id: string;
+    name: string;
+    enabled: boolean;
+    position: [number, number, number];
+    color: [number, number, number];
+    intensity: number;
+    range: number;
+}
+
+export const MAX_POINT_LIGHTS = 4;
+
+/** Floats in the shared Studio uniform (15 vec4: 7 base + 4 point_pos + 4 point_color). */
+export const STUDIO_FLOATS = 60;
 
 /**
  * `focus` is the camera's distance to what it orbits. The floor's horizon fade and the aerial
  * perspective scale with it, so a house framed from 40 m stays as crisp as a chair framed from 3 m.
  */
-export function packStudio(l: StudioLighting, focus = 3): Float32Array {
+export function packStudio(l: StudioLighting, focus = 3, pointLights: PointLightDef[] = []): Float32Array {
     const norm = (v: [number, number, number]) => { const n = Math.hypot(...v) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
-    return new Float32Array([
+    const active = pointLights.filter(p => p.enabled).slice(0, MAX_POINT_LIGHTS);
+    const out = new Float32Array(STUDIO_FLOATS);
+    out.set([
         ...norm(l.keyDir), 0,
         ...l.keyColor, l.keyIntensity,
         ...norm(l.fillDir), l.fillIntensity,
         ...l.skyTop, 0,
         ...l.skyHorizon, 0,
         ...l.ground, 0,
-        l.exposure, Math.max(1, focus / 6), 0, 0,
-    ]);
+        l.exposure, Math.max(1, focus / 6), active.length, 0,
+    ], 0);
+    for (let i = 0; i < MAX_POINT_LIGHTS; i++) {
+        const pl = active[i];
+        if (pl) {
+            out.set([...pl.position, Math.max(0.1, pl.range)], 28 + i * 4);
+            out.set([...pl.color, Math.max(0, pl.intensity)], 44 + i * 4);
+        }
+    }
+    return out;
 }
 
 /** Per-object uniform: rgb accent and how strongly to glow it (selection), followed by the object matrix. */
@@ -65,7 +87,9 @@ struct Studio {
     sky_top: vec4<f32>,
     sky_horizon: vec4<f32>,
     ground: vec4<f32>,
-    params: vec4<f32>,         // x = exposure, y = distance scale (>= 1, grows with the framed focus distance)
+    params: vec4<f32>,         // x = exposure, y = distance scale (>= 1), z = active point light count
+    point_pos: array<vec4<f32>, 4>,   // xyz = world position, w = range
+    point_color: array<vec4<f32>, 4>, // rgb = color, w = intensity
 };
 @group(2) @binding(0) var<uniform> studio: Studio;
 
@@ -408,6 +432,24 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var col = base * (1.0 - metal) * diffuse_light
         + env * reflectance * occ * mix(1.0, crown * 0.3, foliage) * (0.35 + 0.65 * (1.0 - rough))
         + studio.key_color.rgb * spec * mix(vec3<f32>(0.05 + 0.3 * fresnel), f0, metal) * spec_scale;
+
+    let pl_count = min(u32(studio.params.z + 0.5), 4u);
+    for (var li = 0u; li < pl_count; li = li + 1u) {
+        let lp = studio.point_pos[li];
+        let lc = studio.point_color[li];
+        let to_l = lp.xyz - p;
+        let d_l = length(to_l);
+        let range = max(lp.w, 0.01);
+        if (d_l < range) {
+            let att = pow(clamp(1.0 - d_l / range, 0.0, 1.0), 2.0) / (1.0 + 0.12 * d_l * d_l);
+            let ldir = to_l / max(d_l, 0.0001);
+            let p_ndl = max(dot(n, ldir), 0.0);
+            let ph = normalize(ldir + v);
+            let p_spec = ((shininess + 8.0) / 25.0) * pow(max(dot(n, ph), 0.0), min(shininess, 4000.0)) * p_ndl;
+            let p_rad = lc.rgb * lc.w * att;
+            col = col + (base * (1.0 - metal) * p_ndl + p_spec * mix(vec3<f32>(0.05 + 0.3 * fresnel), f0, metal) * spec_scale) * p_rad;
+        }
+    }
     col = col + base * sheen * pow(1.0 - nv, 3.0) * (hemi + key_light * 0.3);
     if (skin > 0.5) {
         // Light bleeding through thin skin at the silhouette (ears, nose, fingers): warm and soft.

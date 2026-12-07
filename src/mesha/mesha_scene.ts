@@ -58,6 +58,9 @@ export class EvaluationCache {
         while (this.entries.size > this.capacity) this.entries.delete(this.entries.keys().next().value as string);
         return e;
     }
+    clear(): void {
+        this.entries.clear();
+    }
 }
 
 export function instanceRotation(i: Instance): [number, number, number, number] {

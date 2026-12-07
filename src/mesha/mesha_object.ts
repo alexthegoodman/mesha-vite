@@ -179,7 +179,9 @@ function clampPass(def: ParamSpace, out: ParamValues, staticOnly = false): void 
             case "material": {
                 const s = String(v);
                 const allowed = materialChoices(p);
-                out[p.id] = allowed.includes(s) || (!allowed.length && MATERIAL_BY_ID.has(s)) ? s : String(p.default);
+                out[p.id] = allowed.includes(s) || (MATERIAL_BY_ID.has(s) && (!allowed.length || s.startsWith("custom.")))
+                    ? s
+                    : String(p.default);
                 break;
             }
             default: {

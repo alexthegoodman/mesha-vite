@@ -1,173 +1,120 @@
 import type { Game3dData, GameLogicNode } from "../compilers";
 import type { DotRef } from "../project";
 
-export interface LogicGraphState {
-    selectedNodeId: string | null;
-    draggingNodeId: string | null;
-    dragOffX: number;
-    dragOffY: number;
+export interface LogicViewState {
+    selectedRuleId: string | null;
 }
 
-const KIND_COLOR: Record<GameLogicNode["kind"], string> = {
-    ai: "#60a5fa",
-    mechanic: "#f5a623",
-    system: "#5be9b9",
+const W = Entropy.UI.Widget;
+const DIM: [number, number, number, number] = [0.66, 0.68, 0.72, 1];
+const GREEN: [number, number, number, number] = [0.36, 0.91, 0.73, 1];
+const ACCENT: [number, number, number, number] = [0.96, 0.66, 0.38, 1];
+const BLUE: [number, number, number, number] = [0.38, 0.65, 0.98, 1];
+
+const KIND_LABEL: Record<GameLogicNode["kind"], string> = {
+    ai: "AI",
+    mechanic: "Mechanic",
+    system: "System",
 };
 
-export function renderLogicGraphCanvas(
-    canvas: HTMLCanvasElement,
+const KIND_COLOR: Record<GameLogicNode["kind"], [number, number, number, number]> = {
+    ai: BLUE,
+    mechanic: ACCENT,
+    system: GREEN,
+};
+
+/**
+ * Renders 3D Game Logic as structured Actor definitions and When/Then behavior rule cards
+ * (replacing the node graph with a scannable, sidebar-friendly rule list).
+ */
+export function renderLogicRulesView(
+    winId: string,
     data: Game3dData,
-    state: LogicGraphState,
+    state: LogicViewState,
+    pendingDot: DotRef | null,
     onSelectDot: (dot: DotRef) => void,
-    onMutate: () => void,
 ): void {
-    const w = canvas.width;
-    const h = canvas.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.fillStyle = "#0f1117";
-    ctx.fillRect(0, 0, w, h);
-
-    // Dot grid
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    for (let y = 16; y < h; y += 20) {
-        for (let x = 16; x < w; x += 20) {
-            ctx.fillRect(x, y, 1.5, 1.5);
+    if (data.actors.length) {
+        W.label(winId, { text: `Actors (${data.actors.length})`, bold: true });
+        for (const actor of data.actors) {
+            W.card(winId, { id: `logic-actor-${actor.name}`, padding: 8, radius: 8 }, () => {
+                W.horizontal(winId, () => {
+                    W.label(winId, { text: actor.name, bold: true });
+                    W.label(winId, { text: actor.statProfile, color: ACCENT });
+                });
+                W.label(winId, {
+                    text: `Senses: ${actor.senseRange} ${actor.senseType} · Starts in: ${actor.initialState}`,
+                    color: DIM,
+                    wrap: true,
+                });
+            });
         }
     }
 
-    const nodeW = 168;
-    const nodeH = 108;
-
-    // Draw links between nodes where nextState matches another node's condition
-    for (const src of data.nodes) {
-        for (const dst of data.nodes) {
-            if (src.id === dst.id) continue;
-            const linked = src.nextStates.some(ns => dst.conditions.some(c => c.toLowerCase().includes(ns.toLowerCase())));
-            if (!linked) continue;
-            const x1 = src.x + nodeW;
-            const y1 = src.y + nodeH * 0.5;
-            const x2 = dst.x;
-            const y2 = dst.y + nodeH * 0.5;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.bezierCurveTo(x1 + 40, y1, x2 - 40, y2, x2, y2);
-            ctx.strokeStyle = "rgba(91, 233, 185, 0.55)";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-        }
+    W.label(winId, { text: `Behavior Rules (${data.nodes.length})`, bold: true });
+    if (!data.nodes.length) {
+        W.card(winId, { id: "logic-empty-rules", padding: 10, radius: 8 }, () => {
+            W.label(winId, {
+                text: "No behavior rules yet. Describe AI, combat, or stealth logic above to generate rules.",
+                color: DIM,
+                wrap: true,
+            });
+        });
+        return;
     }
 
-    // Draw nodes
-    for (const node of data.nodes) {
-        const selected = state.selectedNodeId === node.id;
-        const accent = KIND_COLOR[node.kind];
+    for (const rule of data.nodes) {
+        const isPending = pendingDot?.domain === "game_3d" && pendingDot.itemId === rule.id;
+        const isSelected = state.selectedRuleId === rule.id;
+        const ev = rule.systemUpdates[0]?.eventName;
+        const dotLabel = ev ? `${rule.title} (${ev})` : rule.title;
 
-        ctx.fillStyle = "#191d28";
-        ctx.strokeStyle = selected ? "#ffffff" : "rgba(255,255,255,0.14)";
-        ctx.lineWidth = selected ? 2 : 1;
-        ctx.beginPath();
-        ctx.roundRect(node.x, node.y, nodeW, nodeH, 8);
-        ctx.fill();
-        ctx.stroke();
+        W.card(winId, { id: `logic-rule-${rule.id}`, padding: 8, radius: 8 }, () => {
+            W.horizontal(winId, () => {
+                W.label(winId, { text: `[${KIND_LABEL[rule.kind]}]`, bold: true, color: KIND_COLOR[rule.kind] });
+                W.label(winId, { text: rule.title, bold: true, wrap: true });
+            });
 
-        // Header strip
-        ctx.fillStyle = accent;
-        ctx.beginPath();
-        ctx.roundRect(node.x, node.y, nodeW, 22, [8, 8, 0, 0]);
-        ctx.fill();
-
-        ctx.fillStyle = "#0b0d12";
-        ctx.font = "700 10px Inter, system-ui, sans-serif";
-        ctx.textAlign = "left";
-        const title = node.title.length > 22 ? node.title.slice(0, 21) + "…" : node.title;
-        ctx.fillText(title, node.x + 8, node.y + 14);
-
-        // Body summary
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "500 9px monospace";
-        const trig = node.trigger ? `W: ${node.trigger.slice(0, 24)}` : "W: (always)";
-        ctx.fillText(trig, node.x + 8, node.y + 38);
-
-        const act = node.actions[0] ?? node.moves[0] ?? "idle";
-        ctx.fillStyle = "#94a3b8";
-        ctx.fillText(`T: ${act.slice(0, 24)}`, node.x + 8, node.y + 54);
-
-        const stateOut = node.nextStates[0] ? `-> ${node.nextStates[0]}` : "";
-        const evOut = node.systemUpdates[0]?.eventName ?? "";
-        ctx.fillStyle = "#5be9b9";
-        ctx.fillText((evOut || stateOut || "ready").slice(0, 24), node.x + 8, node.y + 72);
-
-        // Input dot (left) & Output dot (right)
-        ctx.beginPath();
-        ctx.arc(node.x, node.y + nodeH * 0.5, 5, 0, Math.PI * 2);
-        ctx.fillStyle = "#64748b";
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(node.x + nodeW, node.y + nodeH * 0.5, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = accent;
-        ctx.fill();
-        ctx.strokeStyle = "#0f1117";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-    }
-
-    if (!(canvas as any)._logicBound) {
-        (canvas as any)._logicBound = true;
-        const coords = (e: PointerEvent): [number, number] => {
-            const rect = canvas.getBoundingClientRect();
-            return [
-                ((e.clientX - rect.left) / rect.width) * canvas.width,
-                ((e.clientY - rect.top) / rect.height) * canvas.height,
-            ];
-        };
-
-        canvas.addEventListener("pointerdown", e => {
-            const cur = (canvas as any)._currentLogic as Game3dData;
-            const [px, py] = coords(e);
-            for (let i = cur.nodes.length - 1; i >= 0; i--) {
-                const n = cur.nodes[i];
-                // Check output dot click first
-                if (Math.hypot(px - (n.x + nodeW), py - (n.y + nodeH * 0.5)) <= 10) {
-                    const ev = n.systemUpdates[0]?.eventName;
-                    onSelectDot({
-                        domain: "game_3d",
-                        itemId: n.id,
-                        label: ev ? `${n.title} (${ev})` : n.title,
-                    });
-                    onMutate();
-                    return;
-                }
-                if (px >= n.x && px <= n.x + nodeW && py >= n.y && py <= n.y + nodeH) {
-                    state.selectedNodeId = n.id;
-                    state.draggingNodeId = n.id;
-                    state.dragOffX = px - n.x;
-                    state.dragOffY = py - n.y;
-                    canvas.setPointerCapture(e.pointerId);
-                    onMutate();
-                    return;
-                }
+            if (rule.conditions.length) {
+                W.label(winId, { text: `Given: ${rule.conditions.join(" · ")}`, color: DIM, wrap: true });
             }
-            state.selectedNodeId = null;
-            onMutate();
-        });
+            if (rule.trigger) {
+                W.label(winId, { text: `When: ${rule.trigger}`, wrap: true });
+            }
+            for (const mv of rule.moves) {
+                W.label(winId, { text: `Then: ${mv}`, color: DIM, wrap: true });
+            }
+            for (const act of rule.actions) {
+                W.label(winId, { text: `Then: ${act}`, color: DIM, wrap: true });
+            }
+            if (rule.nextStates.length) {
+                W.label(winId, { text: `State → ${rule.nextStates.join(", ")}`, color: ACCENT, wrap: true });
+            }
+            for (const sys of rule.systemUpdates) {
+                W.label(winId, { text: `Emit: ${sys.eventName} (${sys.systemVar})`, color: GREEN, wrap: true });
+            }
 
-        canvas.addEventListener("pointermove", e => {
-            if (!state.draggingNodeId) return;
-            const cur = (canvas as any)._currentLogic as Game3dData;
-            const n = cur.nodes.find(x => x.id === state.draggingNodeId);
-            if (!n) return;
-            const [px, py] = coords(e);
-            n.x = Math.max(8, Math.min(canvas.width - nodeW - 8, px - state.dragOffX));
-            n.y = Math.max(8, Math.min(canvas.height - nodeH - 8, py - state.dragOffY));
-            onMutate();
-        });
-
-        canvas.addEventListener("pointerup", () => {
-            state.draggingNodeId = null;
+            W.horizontal(winId, () => {
+                W.button(winId, {
+                    id: `logic-rule-sel-${rule.id}`,
+                    text: isSelected ? "Selected" : "Inspect",
+                    selected: isSelected,
+                    onClick: () => {
+                        state.selectedRuleId = isSelected ? null : rule.id;
+                    },
+                });
+                W.button(winId, {
+                    id: `logic-rule-dot-${rule.id}`,
+                    text: isPending ? "Wiring…" : "Out Dot →",
+                    selected: isPending,
+                    accent: isPending ? GREEN : undefined,
+                    onClick: () => onSelectDot({
+                        domain: "game_3d",
+                        itemId: rule.id,
+                        label: dotLabel,
+                    }),
+                });
+            });
         });
     }
-    (canvas as any)._currentLogic = data;
 }

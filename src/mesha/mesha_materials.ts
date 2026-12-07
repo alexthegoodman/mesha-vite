@@ -335,9 +335,79 @@ MATERIALS.push(
     m("rubber.gum", "Gum rubber sole", "#b98a52", 0.7, 0),
 );
 
-export const MATERIAL_BY_ID: ReadonlyMap<string, MaterialPreset> = new Map(MATERIALS.map(p => [p.id, p]));
+export const PATTERN_OPTIONS: { id: Pattern; label: string }[] = [
+    { id: "none", label: "Solid / Smooth" },
+    { id: "wood", label: "Wood Grain" },
+    { id: "brushed", label: "Brushed Metal" },
+    { id: "fabric", label: "Woven Fabric" },
+    { id: "speckle", label: "Speckled / Stone" },
+    { id: "bark", label: "Tree Bark" },
+    { id: "birch", label: "Birch Bark" },
+    { id: "foliage", label: "Foliage Gradient" },
+    { id: "glow", label: "Emissive Glow" },
+    { id: "corrugated", label: "Corrugated Ribs" },
+    { id: "rust", label: "Rusted / Mottled" },
+    { id: "rustyCorrugated", label: "Rusted Corrugated" },
+    { id: "panels", label: "Hull Panels" },
+    { id: "scales", label: "Scales" },
+    { id: "denim", label: "Denim Twill" },
+    { id: "knit", label: "Knit Stitch" },
+    { id: "skin", label: "Subsurface Skin" },
+    { id: "hair", label: "Hair Strands" },
+    { id: "iris", label: "Eye Iris" },
+];
+
+const clonePreset = (p: MaterialPreset): MaterialPreset => ({
+    ...p,
+    color: [...p.color],
+    ...(p.tint ? { tint: [...p.tint] } : {}),
+});
+
+const DEFAULT_MATERIALS_BY_ID = new Map<string, MaterialPreset>(
+    MATERIALS.map(p => [p.id, clonePreset(p)]),
+);
+
+const materialMap = new Map<string, MaterialPreset>(MATERIALS.map(p => [p.id, p]));
+export const MATERIAL_BY_ID: ReadonlyMap<string, MaterialPreset> = materialMap;
 
 export const FALLBACK_MATERIAL: MaterialPreset = m("default", "Clay", "#c9c4bc", 0.6, 0);
+
+let materialRevision = 0;
+export function getMaterialRevision(): number {
+    return materialRevision;
+}
+
+export function isBuiltInMaterial(id: string): boolean {
+    return DEFAULT_MATERIALS_BY_ID.has(id);
+}
+
+/** Insert or update a material preset in-place and bump the revision so meshes rebuild. */
+export function upsertMaterial(preset: MaterialPreset): MaterialPreset {
+    const copy = clonePreset(preset);
+    materialMap.set(copy.id, copy);
+    const idx = MATERIALS.findIndex(p => p.id === copy.id);
+    if (idx >= 0) MATERIALS[idx] = copy;
+    else MATERIALS.push(copy);
+    materialRevision++;
+    return copy;
+}
+
+/** Restore a built-in material preset to its original defaults. */
+export function resetMaterial(id: string): MaterialPreset | null {
+    const def = DEFAULT_MATERIALS_BY_ID.get(id);
+    if (!def) return null;
+    return upsertMaterial(def);
+}
+
+/** Remove a user-created custom material (built-in presets cannot be deleted). */
+export function deleteCustomMaterial(id: string): boolean {
+    if (DEFAULT_MATERIALS_BY_ID.has(id)) return false;
+    const existed = materialMap.delete(id);
+    const idx = MATERIALS.findIndex(p => p.id === id);
+    if (idx >= 0) MATERIALS.splice(idx, 1);
+    if (existed) materialRevision++;
+    return existed;
+}
 
 export function material(id: string | undefined): MaterialPreset {
     return (id && MATERIAL_BY_ID.get(id)) || FALLBACK_MATERIAL;

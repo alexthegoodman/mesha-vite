@@ -13,7 +13,7 @@ import { type ObjectDef, type ParamDef, type ParamSpace, type ParamValues, type 
 import { type SceneDef, evaluateScene, mergeScene } from "./mesha_scene_def";
 import { compileMeshaGherkin } from "./mesha_gherkin";
 import { SCENES, lookupScene } from "./scenes";
-import { MATERIAL_BY_ID } from "./mesha_materials";
+import { MATERIAL_BY_ID, getMaterialRevision, upsertMaterial } from "./mesha_materials";
 import { lookupObject, LIBRARY } from "./library";
 import { type Instance, type BakedInstance, EvaluationCache, bakeInstance, instanceMatrix, instanceRotation, searchLibrary, packVertices, materialTexture } from "./mesha_scene";
 import { vary, isLocked } from "./mesha_variation";
@@ -25,6 +25,7 @@ import type { IconName } from "../shim/entropy";
 import { claimView, orbitView, seedOrbit } from "../shared_view";
 import { loadProject, saveProject, terrainHeightAt } from "./studio/project";
 import { StudioSidebar } from "./studio/sidebar";
+import { resolveCliffMaterial, resolveTerrainMaterial, sampleTerrainMaterialAt } from "./studio/terrain_materials";
 
 const APP = "Mesha";
 const addon = Entropy.Addon.register({
@@ -216,7 +217,7 @@ function rebuildInstance(inst: Instance): void {
         return;
     }
     const previous = live.get(inst.id);
-    const geometryKey = JSON.stringify([inst.objectId, values]);
+    const geometryKey = JSON.stringify([inst.objectId, values, getMaterialRevision()]);
     if (previous?.geometryKey === geometryKey) { updateTransform(inst); return; }
     const local = bakeInstance({ ...inst, position: [0, 0, 0], rotationY: 0, rotation: undefined, scale: 1 }, evaluation);
     if (previous) for (const m of previous.meshIds) addon.Model.clearMesh(m);
@@ -341,7 +342,10 @@ function rebuildGround(): void {
     };
     const vertexData: number[] = [];
     const indexData: number[] = [];
-    const hAt = (px: number, pz: number) => terrainHeightAt(px, pz, studioProject.mapPlan);
+    const map = studioProject.mapPlan;
+    const baseMat = resolveTerrainMaterial(map).preset;
+    const cliffMat = resolveCliffMaterial(map);
+    const hAt = (px: number, pz: number) => terrainHeightAt(px, pz, map);
     for (let j = 0; j <= RES; j++) {
         for (let i = 0; i <= RES; i++) {
             // Denser near the middle, where the shadows are.
@@ -353,11 +357,19 @@ function rebuildGround(): void {
             const hz = hAt(x, z + eps) - hAt(x, z - eps);
             let nx = -hx, ny = 2 * eps, nz = -hz;
             const nLen = Math.hypot(nx, ny, nz) || 1;
-            nx = (nx / nLen) * 7; ny = (ny / nLen) * 7; nz = (nz / nLen) * 7;
+            nx /= nLen; ny /= nLen; nz /= nLen;
+            const tm = sampleTerrainMaterialAt(map, x, z, ny, baseMat, cliffMat);
+            const scale = 1 + tm.patternId;
             const shadow = sample(x, z);
-            const glow = Math.exp(-(x * x + z * z) / 30);
-            // Normal length 7 marks the floor pattern.
-            vertexData.push(x, y, z, nx, ny, nz, x, z, glow, 0, 0, shadow);
+            const shadowMul = 1 - 0.55 * shadow;
+            const alpha = tm.metallic > 0.5 ? 0.5 + 0.49 * tm.roughness : 0.49 * tm.roughness;
+            vertexData.push(
+                x, y, z,
+                nx * scale, ny * scale, nz * scale,
+                x * 0.25, z * 0.25,
+                tm.color[0] * shadowMul, tm.color[1] * shadowMul, tm.color[2] * shadowMul,
+                alpha,
+            );
         }
     }
     for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
@@ -398,9 +410,27 @@ function createBackdrop(): void {
 
 let studioFocus = 3;
 
+function setStudioPreset(idx: number): void {
+    const preset = STUDIO_PRESETS[idx];
+    if (!preset) return;
+    studioIndex = idx;
+    studioProject.lighting.presetId = preset.id;
+    studioProject.lighting.studio = {
+        ...preset,
+        keyDir: [...preset.keyDir],
+        keyColor: [...preset.keyColor],
+        fillDir: [...preset.fillDir],
+        skyTop: [...preset.skyTop],
+        skyHorizon: [...preset.skyHorizon],
+        ground: [...preset.ground],
+    };
+    saveProject(studioProject);
+    applyStudio();
+}
+
 function applyStudio(): void {
-    const l = STUDIO_PRESETS[studioIndex];
-    Entropy.Buffer.write(studioBuffer, packStudio(l, studioFocus));
+    const l = studioProject.lighting.studio;
+    Entropy.Buffer.write(studioBuffer, packStudio(l, studioFocus, studioProject.lighting.pointLights));
     Entropy.Lighting.updateSun({ horizonColor: l.skyHorizon, zenithColor: l.skyTop, sunDirection: l.keyDir, sunColor: l.keyColor, sunIntensity: 0.4 });
 }
 
@@ -731,7 +761,7 @@ function generateScene(sceneId: string, values: ParamValues, fresh: boolean): { 
     for (const id of merge.changed) { scene.locks[id] ??= []; dirty.add(id); }
     if (result.lighting) {
         const s = STUDIO_PRESETS.findIndex(x => x.id === result.lighting);
-        if (s >= 0 && s !== studioIndex) { studioIndex = s; applyStudio(); }
+        if (s >= 0 && s !== studioIndex) setStudioPreset(s);
     }
     groundDirty = true;
     return { placed: result.placements.length, violations: result.violations };
@@ -817,7 +847,7 @@ function renderToolbar(): void {
         W.button(id, { id: "mesha-frame", text: Icons.label("arrows-out-cardinal", "Frame"), tooltip: "Frame the selection", shortcut: "F", onClick: () => frame(true), frame: false });
         W.segmented(id, {
             id: "mesha-studio", options: STUDIO_PRESETS.map(p => p.label), selectedIndex: studioIndex, compact: true, accent: ACCENT,
-            onChange: v => { studioIndex = Number(v); applyStudio(); saveSession(); },
+            onChange: v => { setStudioPreset(Number(v)); saveSession(); },
         });
         W.spacer(id, 4);
         W.button(id, { id: "mesha-export", text: Icons.label("export", "Export GLB"), accent: ACCENT, tooltip: "Every object as ordinary meshes, one per material", onClick: () => exportScene() });
@@ -1151,11 +1181,34 @@ function setupUI(): void {
     const libraryH = Math.max(180, availLeft - sceneH - leftGap);
     sceneWindow = createMeshaWindow({ title: "Scene", width: 300, height: sceneH, x: 16, y: 80, glass: true, onRender: renderSceneOutliner });
     libraryWindow = createMeshaWindow({ title: "Library", width: 300, height: libraryH, x: 16, y: libraryY, glass: true, onRender: renderLibrary });
+    for (const cm of studioProject.customMaterials) upsertMaterial(cm);
     studioSidebar = new StudioSidebar(studioProject, {
         hasSelectedObject: () => Boolean(selected() || sceneDefOf()),
         renderSelectedProperties: () => renderProperties(),
         applyGeneratedScene,
         onTerrainChanged: () => { groundDirty = true; },
+        onMaterialChanged: () => {
+            cache.clear();
+            for (const i of scene.instances) dirty.add(i.id);
+            groundDirty = true;
+        },
+        onLightingChanged: () => {
+            const idx = STUDIO_PRESETS.findIndex(p => p.id === studioProject.lighting.presetId);
+            if (idx >= 0) studioIndex = idx;
+            applyStudio();
+        },
+        getSelectedMaterialTargets: () => {
+            const inst = selected();
+            if (!inst) return [];
+            const def = defOf(inst);
+            return def.params
+                .filter(p => p.type === "material")
+                .map(p => ({
+                    label: p.label,
+                    currentId: String(inst.values[p.id] ?? p.default),
+                    assign: (matId: string) => setParam(inst, p.id, matId),
+                }));
+        },
         onExportGlb: () => { void exportScene(); },
     });
     propsWindow = createMeshaWindow({

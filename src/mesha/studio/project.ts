@@ -1,3 +1,5 @@
+import type { MaterialPreset } from "../mesha_materials";
+import { STUDIO_PRESETS, type PointLightDef, type StudioLighting } from "../mesha_shader";
 import {
     type BgSoundData,
     type Game3dData,
@@ -14,6 +16,8 @@ import {
 export type SidebarTabId =
     | "scene_gen"
     | "map_plan"
+    | "materials"
+    | "lighting"
     | "bg_sound"
     | "game_3d"
     | "hud_menu"
@@ -65,10 +69,18 @@ export interface DomainPromptState {
     tempIndex: number;
 }
 
+export interface SceneLightingState {
+    presetId: string;
+    studio: StudioLighting;
+    pointLights: PointLightDef[];
+}
+
 export interface GameProject {
     activeTab: SidebarTabId;
     sidebarWidth: number;
     generatedScenes: GeneratedSceneEntry[];
+    customMaterials: MaterialPreset[];
+    lighting: SceneLightingState;
     mapPlan: MapPlanData;
     bgSound: BgSoundData;
     game3d: Game3dData;
@@ -250,6 +262,20 @@ export function createDefaultProject(): GameProject {
         activeTab: "scene_gen",
         sidebarWidth: 410,
         generatedScenes: [],
+        customMaterials: [],
+        lighting: {
+            presetId: STUDIO_PRESETS[0].id,
+            studio: {
+                ...STUDIO_PRESETS[0],
+                keyDir: [...STUDIO_PRESETS[0].keyDir],
+                keyColor: [...STUDIO_PRESETS[0].keyColor],
+                fillDir: [...STUDIO_PRESETS[0].fillDir],
+                skyTop: [...STUDIO_PRESETS[0].skyTop],
+                skyHorizon: [...STUDIO_PRESETS[0].skyHorizon],
+                ground: [...STUDIO_PRESETS[0].ground],
+            },
+            pointLights: [],
+        },
         mapPlan: parseMapPlanGherkin(DEFAULT_MAP_GHERKIN),
         bgSound: parseBgSoundGherkin(DEFAULT_SOUND_GHERKIN),
         game3d: parseGame3dGherkin(DEFAULT_GAME3D_GHERKIN),
@@ -282,6 +308,14 @@ export function loadProject(): GameProject {
         const project: GameProject = {
             ...def,
             ...parsed,
+            customMaterials: Array.isArray(parsed.customMaterials) ? parsed.customMaterials : [],
+            lighting: parsed.lighting
+                ? {
+                    presetId: parsed.lighting.presetId ?? def.lighting.presetId,
+                    studio: { ...def.lighting.studio, ...(parsed.lighting.studio ?? {}) },
+                    pointLights: Array.isArray(parsed.lighting.pointLights) ? parsed.lighting.pointLights : [],
+                }
+                : def.lighting,
             settings: { ...def.settings, ...(parsed.settings ?? {}) },
             prompts: {
                 scene_gen: { ...def.prompts.scene_gen, ...(parsed.prompts?.scene_gen ?? {}), generating: false },

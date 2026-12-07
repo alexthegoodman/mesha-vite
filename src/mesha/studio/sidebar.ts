@@ -1,11 +1,27 @@
 import { Icons } from "../../shim/ui";
 import {
+    MATERIALS,
+    MATERIAL_BY_ID,
+    PATTERN_OPTIONS,
+    type MaterialPreset,
+    deleteCustomMaterial,
+    isBuiltInMaterial,
+    resetMaterial,
+    upsertMaterial,
+} from "../mesha_materials";
+import {
+    MAX_POINT_LIGHTS,
+    STUDIO_PRESETS,
+    type PointLightDef,
+} from "../mesha_shader";
+import {
     parseBgSoundGherkin,
     parseGame3dGherkin,
     parseHudMenuGherkin,
     parseMapPlanGherkin,
     parseStoryboardGherkin,
 } from "./compilers";
+import { resolveTerrainMaterial } from "./terrain_materials";
 import {
     type DotDomain,
     type DotRef,
@@ -17,8 +33,16 @@ import {
 } from "./project";
 import { type StudioSpecialistId, runStudioStream } from "./stream";
 import { HudKonvaPreview } from "./views/hud_view";
-import { type LogicGraphState, renderLogicGraphCanvas } from "./views/logic_view";
+import { type LogicViewState, renderLogicRulesView } from "./views/logic_view";
 import { type MapCanvasState, renderMapCanvas } from "./views/map_view";
+import {
+    MATERIAL_CATEGORIES,
+    type MaterialsViewState,
+    categoryOfMaterial,
+    hexToRgb,
+    renderMaterialPreviewCanvas,
+    rgbToHex,
+} from "./views/materials_view";
 import { SoundPreviewEngine, renderPianoRollCanvas } from "./views/sound_view";
 import { type StoryboardViewState, renderStoryboardGrid } from "./views/storyboard_view";
 
@@ -32,6 +56,8 @@ const TEMP_PRESETS = [0, 0.3, 0.7];
 const TABS: { id: SidebarTabId; label: string }[] = [
     { id: "scene_gen", label: "Scene Gen" },
     { id: "map_plan", label: "Map Plan" },
+    { id: "materials", label: "Materials" },
+    { id: "lighting", label: "Lighting" },
     { id: "bg_sound", label: "BG Sound" },
     { id: "game_3d", label: "Game Logic" },
     { id: "hud_menu", label: "HUD & Menu" },
@@ -52,6 +78,9 @@ export interface SidebarCallbacks {
     renderSelectedProperties: (winId: string) => void;
     applyGeneratedScene: (gherkin: string, opts: { append: boolean; inFrontOfCamera: boolean; onTerrain: boolean }) => number;
     onTerrainChanged: () => void;
+    onMaterialChanged: () => void;
+    onLightingChanged: () => void;
+    getSelectedMaterialTargets: () => { label: string; currentId: string; assign: (matId: string) => void }[];
     onExportGlb: () => void;
 }
 
@@ -62,7 +91,8 @@ export class StudioSidebar {
     private pendingDot: DotRef | null = null;
 
     private mapState: MapCanvasState = { selectedPoiId: null, selectedRegionId: null, draggingPoiId: null };
-    private logicState: LogicGraphState = { selectedNodeId: null, draggingNodeId: null, dragOffX: 0, dragOffY: 0 };
+    private logicState: LogicViewState = { selectedRuleId: null };
+    private matState: MaterialsViewState = { selectedId: MATERIALS[0]?.id ?? "wood.oak", category: "All", search: "" };
     private storyState: StoryboardViewState = { selectedBeatId: null };
     private showMenuInHud = false;
 
@@ -321,6 +351,12 @@ export class StudioSidebar {
             case "map_plan":
                 this.renderMapPlanTab(winId);
                 break;
+            case "materials":
+                this.renderMaterialsTab(winId);
+                break;
+            case "lighting":
+                this.renderLightingTab(winId);
+                break;
             case "bg_sound":
                 this.renderBgSoundTab(winId);
                 break;
@@ -399,7 +435,13 @@ export class StudioSidebar {
 
     private renderMapPlanTab(winId: string): void {
         const map = this.project.mapPlan;
+        const resolved = resolveTerrainMaterial(map);
         W.label(winId, { text: `Map Plan — ${map.title}`, bold: true, fontSize: 14 });
+        W.label(winId, {
+            text: `Terrain Material: ${resolved.preset.label} (${resolved.source === "gherkin" ? `from "${map.groundSurface}"` : `${resolved.source} fallback`})`,
+            color: GREEN,
+            wrap: true,
+        });
         this.renderPromptSection(winId, "map_plan", "Describe a world map (e.g. volcanic archipelago)…", "Plan Map");
 
         W.customCanvas(winId, {
@@ -536,6 +578,519 @@ export class StudioSidebar {
         this.renderConnectionsBar(winId, "bg_sound");
     }
 
+    private renderColorRow(
+        winId: string,
+        id: string,
+        label: string,
+        color: [number, number, number],
+        onChange: (rgb: [number, number, number]) => void,
+    ): void {
+        W.customDiv(winId, {
+            id,
+            className: "m-color-row",
+            render: (el) => {
+                if (!el.dataset.init) {
+                    el.dataset.init = "1";
+                    const lbl = document.createElement("span");
+                    lbl.className = "m-field-lbl";
+                    const right = document.createElement("div");
+                    right.className = "m-color-controls";
+                    const picker = document.createElement("input");
+                    picker.type = "color";
+                    picker.className = "m-color-input";
+                    const hexLbl = document.createElement("span");
+                    hexLbl.className = "m-color-hex";
+                    right.append(picker, hexLbl);
+                    el.append(lbl, right);
+                }
+                const lbl = el.firstElementChild as HTMLSpanElement;
+                const picker = el.querySelector("input[type='color']") as HTMLInputElement;
+                const hexLbl = el.querySelector(".m-color-hex") as HTMLSpanElement;
+                lbl.textContent = label;
+                const hex = rgbToHex(color);
+                if (picker.value.toLowerCase() !== hex.toLowerCase()) picker.value = hex;
+                hexLbl.textContent = hex.toUpperCase();
+                picker.oninput = () => onChange(hexToRgb(picker.value));
+            },
+        });
+    }
+
+    private saveMaterialPreset(updated: MaterialPreset): void {
+        const saved = upsertMaterial(updated);
+        const idx = this.project.customMaterials.findIndex(m => m.id === saved.id);
+        if (idx >= 0) this.project.customMaterials[idx] = saved;
+        else this.project.customMaterials.push(saved);
+        saveProject(this.project);
+        this.cb.onMaterialChanged();
+    }
+
+    private renderMaterialsTab(winId: string): void {
+        W.label(winId, { text: "Procedural Materials", bold: true, fontSize: 14 });
+
+        const q = this.matState.search.trim().toLowerCase();
+        const filtered = MATERIALS.filter(m => {
+            if (this.matState.category !== "All" && categoryOfMaterial(m.id) !== this.matState.category) return false;
+            if (q && !m.label.toLowerCase().includes(q) && !m.id.toLowerCase().includes(q)) return false;
+            return true;
+        });
+        const list = filtered.length ? filtered : MATERIALS;
+        if (!MATERIAL_BY_ID.has(this.matState.selectedId) && list[0]) {
+            this.matState.selectedId = list[0].id;
+        }
+        const active = MATERIAL_BY_ID.get(this.matState.selectedId) ?? list[0];
+        if (!active) return;
+
+        W.horizontal(winId, () => {
+            W.dropdown(winId, {
+                id: "mat-cat-dd",
+                label: "Category",
+                options: [...MATERIAL_CATEGORIES],
+                selectedIndex: Math.max(0, MATERIAL_CATEGORIES.indexOf(this.matState.category as (typeof MATERIAL_CATEGORIES)[number])),
+                onChange: i => {
+                    this.matState.category = MATERIAL_CATEGORIES[i] ?? "All";
+                    const next = MATERIALS.find(m => this.matState.category === "All" || categoryOfMaterial(m.id) === this.matState.category);
+                    if (next) this.matState.selectedId = next.id;
+                },
+            });
+            W.textInput(winId, {
+                id: "mat-search",
+                label: Icons.get("magnifying-glass"),
+                value: this.matState.search,
+                placeholder: "Filter materials…",
+                onChange: v => { this.matState.search = v; },
+            });
+        });
+
+        const selectedIdx = Math.max(0, list.findIndex(m => m.id === active.id));
+        W.dropdown(winId, {
+            id: "mat-preset-dd",
+            label: `Material (${list.length})`,
+            options: list.map(m => `${m.label} (${m.id})`),
+            selectedIndex: selectedIdx,
+            onChange: i => {
+                const picked = list[i];
+                if (picked) this.matState.selectedId = picked.id;
+            },
+        });
+
+        W.horizontal(winId, () => {
+            W.button(winId, {
+                id: "mat-new-btn",
+                text: Icons.label("plus", "New Custom"),
+                accent: ACCENT,
+                onClick: () => {
+                    const id = `custom.mat_${Date.now().toString(36)}`;
+                    const created: MaterialPreset = {
+                        ...active,
+                        id,
+                        label: `${active.label} Custom`,
+                        color: [...active.color],
+                        ...(active.tint ? { tint: [...active.tint] } : {}),
+                    };
+                    this.matState.category = "All";
+                    this.matState.search = "";
+                    this.matState.selectedId = id;
+                    this.saveMaterialPreset(created);
+                },
+            });
+            if (isBuiltInMaterial(active.id)) {
+                W.button(winId, {
+                    id: "mat-reset-btn",
+                    text: Icons.label("arrow-counter-clockwise", "Reset"),
+                    onClick: () => {
+                        const restored = resetMaterial(active.id);
+                        if (restored) {
+                            this.project.customMaterials = this.project.customMaterials.filter(m => m.id !== active.id);
+                            saveProject(this.project);
+                            this.cb.onMaterialChanged();
+                        }
+                    },
+                });
+            } else {
+                W.button(winId, {
+                    id: "mat-del-btn",
+                    text: Icons.label("trash", "Delete"),
+                    onClick: () => {
+                        deleteCustomMaterial(active.id);
+                        this.project.customMaterials = this.project.customMaterials.filter(m => m.id !== active.id);
+                        this.matState.selectedId = MATERIALS[0]?.id ?? "wood.oak";
+                        saveProject(this.project);
+                        this.cb.onMaterialChanged();
+                    },
+                });
+            }
+        });
+
+        W.card(winId, { id: "mat-preview-card", padding: 8, radius: 10 }, () => {
+            W.horizontal(winId, () => {
+                W.customCanvas(winId, {
+                    id: "mat-preview-sphere",
+                    width: 132,
+                    height: 132,
+                    className: "m-mat-canvas",
+                    draw: (canvas) => renderMaterialPreviewCanvas(canvas, active),
+                });
+                W.vertical(winId, () => {
+                    W.label(winId, { text: active.label, bold: true });
+                    W.label(winId, { text: active.id, monospace: true, color: DIM });
+                    W.label(winId, { text: `Pattern: ${active.pattern}`, color: DIM });
+                    W.label(winId, { text: `Rough ${active.roughness.toFixed(2)} · Metal ${active.metallic.toFixed(2)}`, color: DIM });
+                });
+            });
+        });
+
+        W.card(winId, { id: "mat-editor-card", padding: 10, radius: 10 }, () => {
+            W.textInput(winId, {
+                id: "mat-name-inp",
+                label: "Name",
+                value: active.label,
+                placeholder: "Material name…",
+                onChange: v => this.saveMaterialPreset({ ...active, label: v }),
+            });
+
+            this.renderColorRow(winId, "mat-base-color-row", "Base Color", active.color, rgb => {
+                const cur = MATERIAL_BY_ID.get(active.id) ?? active;
+                this.saveMaterialPreset({ ...cur, color: rgb });
+            });
+
+            const patIdx = Math.max(0, PATTERN_OPTIONS.findIndex(p => p.id === active.pattern));
+            W.dropdown(winId, {
+                id: "mat-pattern-dd",
+                label: "Pattern",
+                options: PATTERN_OPTIONS.map(p => p.label),
+                selectedIndex: patIdx,
+                onChange: i => {
+                    const pat = PATTERN_OPTIONS[i]?.id ?? "none";
+                    const needsTint = pat === "foliage" || pat === "skin" || pat === "hair";
+                    this.saveMaterialPreset({
+                        ...active,
+                        pattern: pat,
+                        ...(needsTint && !active.tint ? { tint: [...active.color] } : {}),
+                    });
+                },
+            });
+
+            W.slider(winId, {
+                id: "mat-roughness-sld",
+                label: "Roughness",
+                value: active.roughness,
+                min: 0.02,
+                max: 1,
+                step: 0.01,
+                decimals: 2,
+                onChange: v => this.saveMaterialPreset({ ...active, roughness: v }),
+            });
+
+            W.slider(winId, {
+                id: "mat-metallic-sld",
+                label: "Metallic",
+                value: active.metallic,
+                min: 0,
+                max: 1,
+                step: 0.01,
+                decimals: 2,
+                onChange: v => this.saveMaterialPreset({ ...active, metallic: v }),
+            });
+
+            const showTint = active.pattern === "foliage" || active.pattern === "skin" || active.pattern === "hair" || Boolean(active.tint);
+            if (showTint) {
+                this.renderColorRow(winId, "mat-tint-color-row", "Secondary Tint", active.tint ?? active.color, rgb => {
+                    const cur = MATERIAL_BY_ID.get(active.id) ?? active;
+                    this.saveMaterialPreset({ ...cur, tint: rgb });
+                });
+            }
+        });
+
+        W.collapsingHeader(winId, "Glass & Transparency", () => {
+            W.slider(winId, {
+                id: "mat-trans-sld",
+                label: "Transmission",
+                value: active.transmission ?? 0,
+                min: 0,
+                max: 1,
+                step: 0.01,
+                decimals: 2,
+                onChange: v => this.saveMaterialPreset({ ...active, transmission: v > 0 ? v : undefined }),
+            });
+            W.slider(winId, {
+                id: "mat-clear-sld",
+                label: "See-Through (Clear)",
+                value: active.clear ?? 0,
+                min: 0,
+                max: 0.95,
+                step: 0.01,
+                decimals: 2,
+                onChange: v => this.saveMaterialPreset({ ...active, clear: v > 0 ? v : undefined }),
+            });
+        }, "mat-glass-hdr", Boolean(active.transmission || active.clear));
+
+        const targets = this.cb.getSelectedMaterialTargets();
+        if (targets.length) {
+            W.card(winId, { id: "mat-apply-card", padding: 8, radius: 8 }, () => {
+                W.label(winId, { text: "Apply to Selected Object", bold: true });
+                for (const t of targets) {
+                    const isSame = t.currentId === active.id;
+                    W.horizontal(winId, () => {
+                        W.label(winId, { text: `${t.label}: ${MATERIAL_BY_ID.get(t.currentId)?.label ?? t.currentId}`, color: DIM, wrap: true });
+                        W.button(winId, {
+                            id: `mat-apply-${t.label}`,
+                            text: isSame ? "Assigned" : "Apply",
+                            selected: isSame,
+                            accent: isSame ? undefined : ACCENT,
+                            onClick: () => t.assign(active.id),
+                        });
+                    });
+                }
+            });
+        }
+    }
+
+    private applyLighting(): void {
+        saveProject(this.project);
+        this.cb.onLightingChanged();
+    }
+
+    private renderLightingTab(winId: string): void {
+        const lt = this.project.lighting;
+        const st = lt.studio;
+        W.label(winId, { text: "Scene Lighting & Point Lights", bold: true, fontSize: 14 });
+
+        W.card(winId, { id: "light-preset-card", padding: 8, radius: 10 }, () => {
+            const pIdx = Math.max(0, STUDIO_PRESETS.findIndex(p => p.id === lt.presetId));
+            W.horizontal(winId, () => {
+                W.dropdown(winId, {
+                    id: "light-preset-dd",
+                    label: "Preset",
+                    options: STUDIO_PRESETS.map(p => p.label),
+                    selectedIndex: pIdx,
+                    onChange: i => {
+                        const preset = STUDIO_PRESETS[i];
+                        if (!preset) return;
+                        lt.presetId = preset.id;
+                        lt.studio = {
+                            ...preset,
+                            keyDir: [...preset.keyDir],
+                            keyColor: [...preset.keyColor],
+                            fillDir: [...preset.fillDir],
+                            skyTop: [...preset.skyTop],
+                            skyHorizon: [...preset.skyHorizon],
+                            ground: [...preset.ground],
+                        };
+                        this.applyLighting();
+                    },
+                });
+                W.button(winId, {
+                    id: "light-preset-reset",
+                    text: Icons.label("arrow-counter-clockwise", "Reset"),
+                    onClick: () => {
+                        const preset = STUDIO_PRESETS.find(p => p.id === lt.presetId) ?? STUDIO_PRESETS[0];
+                        lt.studio = {
+                            ...preset,
+                            keyDir: [...preset.keyDir],
+                            keyColor: [...preset.keyColor],
+                            fillDir: [...preset.fillDir],
+                            skyTop: [...preset.skyTop],
+                            skyHorizon: [...preset.skyHorizon],
+                            ground: [...preset.ground],
+                        };
+                        this.applyLighting();
+                    },
+                });
+            });
+        });
+
+        W.collapsingHeader(winId, "Key Light & Atmosphere", () => {
+            const kLen = Math.hypot(st.keyDir[0], st.keyDir[1], st.keyDir[2]) || 1;
+            const kx = st.keyDir[0] / kLen, ky = st.keyDir[1] / kLen, kz = st.keyDir[2] / kLen;
+            const azDeg = Math.round((Math.atan2(kx, kz) * 180) / Math.PI);
+            const elDeg = Math.round((Math.asin(Math.max(-1, Math.min(1, ky))) * 180) / Math.PI);
+            const setAngles = (az: number, el: number) => {
+                const ar = (az * Math.PI) / 180;
+                const er = (el * Math.PI) / 180;
+                const ce = Math.cos(er);
+                st.keyDir = [Math.sin(ar) * ce, Math.sin(er), Math.cos(ar) * ce];
+                this.applyLighting();
+            };
+
+            W.slider(winId, {
+                id: "light-key-az",
+                label: "Sun Azimuth",
+                value: azDeg,
+                min: -180,
+                max: 180,
+                step: 1,
+                decimals: 0,
+                unit: "°",
+                onChange: v => setAngles(v, elDeg),
+            });
+            W.slider(winId, {
+                id: "light-key-el",
+                label: "Sun Elevation",
+                value: Math.max(5, Math.min(89, elDeg)),
+                min: 5,
+                max: 89,
+                step: 1,
+                decimals: 0,
+                unit: "°",
+                onChange: v => setAngles(azDeg, v),
+            });
+            this.renderColorRow(winId, "light-key-col", "Key Color", st.keyColor, rgb => {
+                st.keyColor = rgb;
+                this.applyLighting();
+            });
+            W.slider(winId, {
+                id: "light-key-int",
+                label: "Key Intensity",
+                value: st.keyIntensity,
+                min: 0,
+                max: 5,
+                step: 0.05,
+                onChange: v => { st.keyIntensity = v; this.applyLighting(); },
+            });
+            W.slider(winId, {
+                id: "light-fill-int",
+                label: "Fill Intensity",
+                value: st.fillIntensity,
+                min: 0,
+                max: 2,
+                step: 0.05,
+                onChange: v => { st.fillIntensity = v; this.applyLighting(); },
+            });
+            W.slider(winId, {
+                id: "light-exposure",
+                label: "Exposure",
+                value: st.exposure,
+                min: 0.3,
+                max: 2.5,
+                step: 0.05,
+                onChange: v => { st.exposure = v; this.applyLighting(); },
+            });
+            this.renderColorRow(winId, "light-sky-top", "Sky Zenith", st.skyTop, rgb => {
+                st.skyTop = rgb;
+                this.applyLighting();
+            });
+            this.renderColorRow(winId, "light-sky-hor", "Sky Horizon", st.skyHorizon, rgb => {
+                st.skyHorizon = rgb;
+                this.applyLighting();
+            });
+            this.renderColorRow(winId, "light-ground-col", "Ground Bounce", st.ground, rgb => {
+                st.ground = rgb;
+                this.applyLighting();
+            });
+        }, "light-atmo-hdr", true);
+
+        W.horizontal(winId, () => {
+            W.label(winId, { text: `Point Lights (${lt.pointLights.length}/${MAX_POINT_LIGHTS})`, bold: true });
+            W.button(winId, {
+                id: "light-add-point",
+                text: Icons.label("plus", "Add Point Light"),
+                accent: ACCENT,
+                disabled: lt.pointLights.length >= MAX_POINT_LIGHTS,
+                onClick: () => {
+                    if (lt.pointLights.length >= MAX_POINT_LIGHTS) return;
+                    const idx = lt.pointLights.length + 1;
+                    const pl: PointLightDef = {
+                        id: `pl_${Date.now().toString(36)}`,
+                        name: `Point Light ${idx}`,
+                        enabled: true,
+                        position: [idx % 2 === 0 ? -2.2 : 2.2, 2.2, 1.5],
+                        color: idx === 1 ? [1, 0.78, 0.48] : idx === 2 ? [0.42, 0.85, 1] : [1, 0.55, 0.8],
+                        intensity: 4.5,
+                        range: 14,
+                    };
+                    lt.pointLights.push(pl);
+                    this.applyLighting();
+                },
+            });
+        });
+
+        if (!lt.pointLights.length) {
+            W.card(winId, { id: "light-points-empty", padding: 10, radius: 8 }, () => {
+                W.label(winId, {
+                    text: "No point lights yet. Add up to 4 real-time point lights to illuminate objects and terrain.",
+                    color: DIM,
+                    wrap: true,
+                });
+            });
+            return;
+        }
+
+        for (const pl of lt.pointLights) {
+            W.card(winId, { id: `light-pl-${pl.id}`, padding: 8, radius: 10 }, () => {
+                W.horizontal(winId, () => {
+                    W.checkbox(winId, {
+                        id: `pl-en-${pl.id}`,
+                        label: pl.name,
+                        value: pl.enabled,
+                        onChange: v => { pl.enabled = v; this.applyLighting(); },
+                    });
+                    W.button(winId, {
+                        id: `pl-del-${pl.id}`,
+                        text: "×",
+                        frame: false,
+                        onClick: () => {
+                            lt.pointLights = lt.pointLights.filter(x => x.id !== pl.id);
+                            this.applyLighting();
+                        },
+                    });
+                });
+                this.renderColorRow(winId, `pl-col-${pl.id}`, "Color", pl.color, rgb => {
+                    pl.color = rgb;
+                    this.applyLighting();
+                });
+                W.slider(winId, {
+                    id: `pl-int-${pl.id}`,
+                    label: "Intensity",
+                    value: pl.intensity,
+                    min: 0,
+                    max: 15,
+                    step: 0.1,
+                    onChange: v => { pl.intensity = v; this.applyLighting(); },
+                });
+                W.slider(winId, {
+                    id: `pl-rng-${pl.id}`,
+                    label: "Range",
+                    value: pl.range,
+                    min: 1,
+                    max: 40,
+                    step: 0.5,
+                    unit: "m",
+                    onChange: v => { pl.range = v; this.applyLighting(); },
+                });
+                W.slider(winId, {
+                    id: `pl-x-${pl.id}`,
+                    label: "Pos X",
+                    value: pl.position[0],
+                    min: -30,
+                    max: 30,
+                    step: 0.2,
+                    unit: "m",
+                    onChange: v => { pl.position[0] = v; this.applyLighting(); },
+                });
+                W.slider(winId, {
+                    id: `pl-y-${pl.id}`,
+                    label: "Pos Y",
+                    value: pl.position[1],
+                    min: -5,
+                    max: 25,
+                    step: 0.2,
+                    unit: "m",
+                    onChange: v => { pl.position[1] = v; this.applyLighting(); },
+                });
+                W.slider(winId, {
+                    id: `pl-z-${pl.id}`,
+                    label: "Pos Z",
+                    value: pl.position[2],
+                    min: -30,
+                    max: 30,
+                    step: 0.2,
+                    unit: "m",
+                    onChange: v => { pl.position[2] = v; this.applyLighting(); },
+                });
+            });
+        }
+    }
+
     private renderGameLogicTab(winId: string): void {
         const g = this.project.game3d;
         W.label(winId, { text: `3D Game Logic — ${g.title}`, bold: true, fontSize: 14 });
@@ -543,40 +1098,14 @@ export class StudioSidebar {
 
         W.label(winId, { text: `${g.cameraMode} · ${g.navMode} · ${g.actors.length} actors`, color: DIM });
 
-        W.customCanvas(winId, {
-            id: "logic-node-graph",
-            width: 420,
-            height: 290,
-            draw: (canvas) => renderLogicGraphCanvas(
-                canvas,
-                g,
-                this.logicState,
-                (dot) => this.handleDotClick(dot, "from"),
-                () => saveProject(this.project),
-            ),
-        });
+        renderLogicRulesView(
+            winId,
+            g,
+            this.logicState,
+            this.pendingDot,
+            (dot) => this.handleDotClick(dot, "from"),
+        );
 
-        const sel = g.nodes.find(n => n.id === this.logicState.selectedNodeId);
-        if (sel) {
-            W.card(winId, { id: "logic-node-inspector", padding: 8, radius: 8 }, () => {
-                W.label(winId, { text: sel.title, bold: true });
-                if (sel.trigger) W.label(winId, { text: `When: ${sel.trigger}`, color: DIM, wrap: true });
-                for (const a of sel.actions) W.label(winId, { text: `• ${a}`, wrap: true });
-                for (const s of sel.systemUpdates) {
-                    W.label(winId, { text: `Emit: ${s.eventName} (${s.systemVar})`, color: GREEN });
-                }
-                W.button(winId, {
-                    id: "logic-node-wire-out",
-                    text: "Wire Out Dot → HUD / Sound / Storyboard",
-                    accent: ACCENT,
-                    onClick: () => this.handleDotClick({
-                        domain: "game_3d",
-                        itemId: sel.id,
-                        label: sel.systemUpdates[0]?.eventName ? `${sel.title} (${sel.systemUpdates[0].eventName})` : sel.title,
-                    }, "from"),
-                });
-            });
-        }
         this.renderConnectionsBar(winId, "game_3d");
     }
 
