@@ -70,7 +70,11 @@ export interface WindowConfig {
     x: number;
     y: number;
     decorations?: boolean;
-    anchor?: "bottom";
+    anchor?: "bottom" | "right-dock";
+    resizable?: boolean;
+    minWidth?: number;
+    maxWidth?: number;
+    onResizeWidth?: (w: number) => void;
     glass?: boolean;
     ownerTabId?: string;
     onRender: () => void;
@@ -134,16 +138,50 @@ export class UIShim {
         const id = `win_${this.nextWinId++}`;
         const root = document.createElement("div");
         const isBottomPrompt = cfg.anchor === "bottom";
-        root.className = `mesha-win${cfg.decorations === false ? (isBottomPrompt ? " mesha-win-prompt" : " mesha-win-toolbar") : ""}`;
-        root.style.left = `${cfg.x}px`;
-        if (isBottomPrompt) {
+        const isRightDock = cfg.anchor === "right-dock";
+        root.className = `mesha-win${isRightDock ? " mesha-win-dock" : cfg.decorations === false ? (isBottomPrompt ? " mesha-win-prompt" : " mesha-win-toolbar") : ""}`;
+        if (isRightDock) {
+            root.style.top = "14px";
+            root.style.bottom = "14px";
+            root.style.right = "14px";
+            root.style.width = `${cfg.width}px`;
+        } else if (isBottomPrompt) {
+            root.style.left = `${cfg.x}px`;
             root.style.bottom = "18px";
             this.layoutBottomPrompt(root, cfg.width, window.innerWidth);
         } else {
+            root.style.left = `${cfg.x}px`;
             root.style.top = `${cfg.y}px`;
             root.style.width = `${cfg.width}px`;
         }
-        if (cfg.decorations !== false) {
+        if (isRightDock && cfg.resizable) {
+            const handle = document.createElement("div");
+            handle.className = "mesha-resize-handle";
+            handle.title = "Drag to resize sidebar";
+            let dragging = false;
+            let startX = 0;
+            let startW = cfg.width;
+            handle.addEventListener("pointerdown", e => {
+                dragging = true;
+                startX = e.clientX;
+                startW = root.getBoundingClientRect().width;
+                handle.setPointerCapture(e.pointerId);
+                e.stopPropagation();
+            });
+            handle.addEventListener("pointermove", e => {
+                if (!dragging) return;
+                const minW = cfg.minWidth ?? 340;
+                const maxW = Math.min(cfg.maxWidth ?? 740, window.innerWidth - 360);
+                const nextW = Math.max(minW, Math.min(maxW, Math.round(startW + (startX - e.clientX))));
+                cfg.width = nextW;
+                root.style.width = `${nextW}px`;
+                cfg.onResizeWidth?.(nextW);
+                this.layoutOnResize(window.innerWidth, window.innerHeight);
+            });
+            handle.addEventListener("pointerup", () => { dragging = false; });
+            root.appendChild(handle);
+        }
+        if (cfg.decorations !== false && !isRightDock) {
             root.style.height = `${cfg.height}px`;
             const title = document.createElement("div");
             title.className = "mesha-win-title";
@@ -151,7 +189,9 @@ export class UIShim {
             root.appendChild(title);
         }
         const body = document.createElement("div");
-        body.className = cfg.decorations === false
+        body.className = isRightDock
+            ? "mesha-win-body mesha-win-body-dock"
+            : cfg.decorations === false
             ? (isBottomPrompt ? "mesha-win-body mesha-win-body-prompt" : "mesha-win-body mesha-win-body-toolbar")
             : "mesha-win-body";
         root.appendChild(body);
@@ -167,6 +207,13 @@ export class UIShim {
         const libraryY = 80 + sceneH + gap;
         const libraryH = Math.max(180, availLeft - sceneH - gap);
 
+        let dockW = 0;
+        for (const w of this.windows.values()) {
+            if (w.cfg.anchor === "right-dock") {
+                dockW = w.cfg.width + 24;
+            }
+        }
+
         for (const w of this.windows.values()) {
             if (w.cfg.title === "Scene") {
                 w.root.style.top = "80px";
@@ -178,8 +225,11 @@ export class UIShim {
                 w.root.style.left = `${Math.max(16, sw - w.cfg.width - 16)}px`;
                 w.root.style.height = `${Math.max(240, sh - 96)}px`;
             } else if (w.cfg.title === "Mesha") {
-                w.root.style.left = `${Math.max(16, Math.round((sw - Math.min(w.cfg.width, sw - 32)) / 2))}px`;
-                w.root.style.width = `${Math.min(w.cfg.width, sw - 32)}px`;
+                const avail = Math.max(280, sw - dockW - 32);
+                const width = Math.min(w.cfg.width, avail);
+                const centerArea = sw - dockW;
+                w.root.style.left = `${Math.max(16, Math.round((centerArea - width) / 2))}px`;
+                w.root.style.width = `${width}px`;
             } else if (w.cfg.anchor === "bottom") {
                 this.layoutBottomPrompt(w.root, w.cfg.width, sw);
             }
@@ -541,6 +591,31 @@ export class UIShim {
                     row.onclick = () => opts.onSelect?.(n.id);
                 }
             });
+        },
+
+        customCanvas: (_winId: string, opts: {
+            id: string;
+            width: number;
+            height: number;
+            className?: string;
+            draw: (canvas: HTMLCanvasElement) => void;
+        }) => {
+            const el = this.acquire<HTMLCanvasElement>(opts.id, "canvas", opts.className ?? "m-custom-canvas", c => {
+                c.width = opts.width;
+                c.height = opts.height;
+            });
+            if (el.width !== opts.width) el.width = opts.width;
+            if (el.height !== opts.height) el.height = opts.height;
+            opts.draw(el);
+        },
+
+        customDiv: (_winId: string, opts: {
+            id: string;
+            className?: string;
+            render: (el: HTMLDivElement) => void;
+        }) => {
+            const el = this.acquire<HTMLDivElement>(opts.id, "div", opts.className ?? "m-custom-div");
+            opts.render(el);
         },
     };
 }

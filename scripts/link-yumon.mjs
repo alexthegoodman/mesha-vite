@@ -7,8 +7,16 @@ import { basename, join, resolve } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const models = join(root, "..", "hyperfield", "public", "models");
+const DEFAULT_MODELS = [
+  "yumon-studio-mesha-3d",
+  "yumon-studio-bg-sound",
+  "yumon-studio-game-3d",
+  "yumon-studio-hud-menu",
+  "yumon-studio-map-plan",
+  "yumon-studio-storyboard",
+];
 const args = process.argv.slice(2);
-const srcs = (args.length ? args : [join(models, "yumon-studio-mesha-3d")]).map((a) => resolve(a));
+const srcs = (args.length ? args : DEFAULT_MODELS.map((m) => join(models, m))).map((a) => resolve(a));
 
 for (const src of srcs) link(src);
 

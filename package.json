@@ -19,6 +19,7 @@
     "@types/node": "^26.6.6",
     "gl-matrix": "^3.4.4",
     "hyperfield": "^0.2.0",
+    "konva": "^10.13.0",
     "webgpu": "^0.6.2"
   }
 }
