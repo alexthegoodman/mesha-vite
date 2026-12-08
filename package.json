@@ -1,7 +1,7 @@
 {
-  "name": "mesha-vite",
-  "private": true,
-  "version": "0.0.0",
+  "name": "mesha",
+  "private": false,
+  "version": "0.1.0",
   "type": "module",
   "bin": {
     "mesha": "./dist-cli/mesha.mjs"
