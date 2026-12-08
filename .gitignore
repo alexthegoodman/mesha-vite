@@ -24,3 +24,5 @@ models
 *.njsproj
 *.sln
 *.sw?
+
+example-scenes
