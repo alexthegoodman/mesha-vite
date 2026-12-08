@@ -59,6 +59,7 @@ export interface GameSettings {
     placeInFrontOfCamera: boolean;
     snapToTerrain: boolean;
     showWaterPlane: boolean;
+    noLandscape: boolean;
 }
 
 export interface DomainPromptState {
@@ -259,7 +260,7 @@ function makeDefaultPrompts(): Record<DotDomain, DomainPromptState> {
 
 export function createDefaultProject(): GameProject {
     const project: GameProject = {
-        activeTab: "scene_gen",
+        activeTab: "properties",
         sidebarWidth: 410,
         generatedScenes: [],
         customMaterials: [],
@@ -292,6 +293,7 @@ export function createDefaultProject(): GameProject {
             placeInFrontOfCamera: true,
             snapToTerrain: true,
             showWaterPlane: true,
+            noLandscape: true,
         },
         prompts: makeDefaultPrompts(),
     };

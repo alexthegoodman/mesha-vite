@@ -54,6 +54,7 @@ const GREEN: [number, number, number, number] = [0.36, 0.91, 0.73, 1];
 const TEMP_PRESETS = [0, 0.3, 0.7];
 
 const TABS: { id: SidebarTabId; label: string }[] = [
+    { id: "properties", label: "Properties" },
     { id: "scene_gen", label: "Scene Gen" },
     { id: "map_plan", label: "Map Plan" },
     { id: "materials", label: "Materials" },
@@ -62,7 +63,6 @@ const TABS: { id: SidebarTabId; label: string }[] = [
     { id: "game_3d", label: "Game Logic" },
     { id: "hud_menu", label: "HUD & Menu" },
     { id: "storyboard", label: "Storyboard" },
-    { id: "properties", label: "Properties" },
     { id: "settings", label: "Game Settings" },
 ];
 
@@ -437,6 +437,12 @@ export class StudioSidebar {
         const map = this.project.mapPlan;
         const resolved = resolveTerrainMaterial(map);
         W.label(winId, { text: `Map Plan — ${map.title}`, bold: true, fontSize: 14 });
+        W.checkbox(winId, {
+            id: "map-no-landscape",
+            label: "No Landscape",
+            value: this.project.settings.noLandscape,
+            onChange: v => { this.project.settings.noLandscape = v; this.cb.onTerrainChanged(); saveProject(this.project); },
+        });
         W.label(winId, {
             text: `Terrain Material: ${resolved.preset.label} (${resolved.source === "gherkin" ? `from "${map.groundSurface}"` : `${resolved.source} fallback`})`,
             color: GREEN,
@@ -1262,6 +1268,12 @@ export class StudioSidebar {
                 label: "Snap placed scenes to terrain height",
                 value: s.snapToTerrain,
                 onChange: v => { s.snapToTerrain = v; saveProject(this.project); },
+            });
+            W.checkbox(winId, {
+                id: "gs-no-landscape",
+                label: "No Landscape",
+                value: s.noLandscape,
+                onChange: v => { s.noLandscape = v; this.cb.onTerrainChanged(); saveProject(this.project); },
             });
         });
 

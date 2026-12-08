@@ -324,6 +324,8 @@ function refreshHighlights(): void {
 
 /** The floor: a disc of vertices whose color carries every object's soft contact shadow. */
 function rebuildGround(): void {
+    addon.Model.clearMesh(GROUND_MESH_ID);
+    if (studioProject.settings.noLandscape) return;
     const RES = 140, SIZE = 60;
     // A procedural level brings its own ground over the floor: no contact shadows to draw.
     const maps = (scene.generator ? [] : [...live.values()]).filter(l => l.bounds).map(l => {
@@ -836,6 +838,78 @@ function exportScene(path?: string): { success: boolean; path: string | null; er
 let libraryWindow = "", sceneWindow = "", propsWindow = "", toolbarWindow = "";
 let verifyReport: string | null = null;
 
+let confirmClearModal: HTMLElement | null = null;
+
+function clearScene(): void {
+    if (!scene.instances.length && !scene.generator) return;
+    beginEdit("Clear Scene");
+    for (const i of scene.instances) removeLive(i.id);
+    scene.instances = [];
+    scene.locks = {};
+    scene.selectedId = null;
+    scene.generator = null;
+    if (gizmoId) { Entropy.Gizmo.hide(gizmoId); gizmoId = null; }
+    groundDirty = true;
+    commitEdit();
+    statusMessage = "Cleared scene.";
+}
+
+function openClearSceneModal(): void {
+    if (confirmClearModal || (!scene.instances.length && !scene.generator)) return;
+    const backdrop = document.createElement("div");
+    backdrop.className = "m-modal-backdrop";
+
+    const card = document.createElement("div");
+    card.className = "m-modal-card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+
+    const title = document.createElement("div");
+    title.className = "m-modal-title";
+    title.textContent = "Clear Scene?";
+
+    const body = document.createElement("div");
+    body.className = "m-modal-body";
+    const count = scene.instances.length;
+    body.textContent = count > 0
+        ? `Remove all ${count} object${count === 1 ? "" : "s"} from the current scene? You can undo this action with Ctrl+Z.`
+        : "Clear the current procedural scene? You can undo this action with Ctrl+Z.";
+
+    const actions = document.createElement("div");
+    actions.className = "m-modal-actions";
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "m-btn";
+    cancelBtn.textContent = "Cancel";
+
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "m-btn m-btn-accent";
+    confirmBtn.textContent = "Clear Scene";
+
+    const close = () => {
+        window.removeEventListener("keydown", onKey);
+        backdrop.remove();
+        confirmClearModal = null;
+    };
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+    };
+
+    cancelBtn.onclick = close;
+    confirmBtn.onclick = () => { clearScene(); close(); };
+    backdrop.onclick = e => { if (e.target === backdrop) close(); };
+    window.addEventListener("keydown", onKey);
+
+    actions.append(cancelBtn, confirmBtn);
+    card.append(title, body, actions);
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    confirmClearModal = backdrop;
+    confirmBtn.focus();
+}
+
 function renderToolbar(): void {
     const id = toolbarWindow;
     W.horizontal(id, () => {
@@ -897,10 +971,11 @@ function applyGeneratedScene(
         offsetZ = camPos[2] + (dz / len) * anchorDist;
     }
 
+    const useTerrain = opts.onTerrain && !studioProject.settings.noLandscape;
     for (const inst of compiled.instances) {
         const px = inst.position[0] + offsetX;
         const pz = inst.position[2] + offsetZ;
-        const py = inst.position[1] + (opts.onTerrain ? terrainHeightAt(px, pz, studioProject.mapPlan) : 0);
+        const py = inst.position[1] + (useTerrain ? terrainHeightAt(px, pz, studioProject.mapPlan) : 0);
         inst.position = [px, py, pz];
         scene.instances.push(inst);
         scene.locks[inst.id] = [];
@@ -974,12 +1049,19 @@ function renderSceneOutliner(): void {
         nodes: scene.instances.map(i => ({ id: i.id, label: i.name ?? defOf(i).name, depth: 0, selected: i.id === scene.selectedId, icon: Icons.get(OBJECT_ICONS[i.objectId] ?? "cube"), detail: `${(live.get(i.id)?.baked.evaluation.stats.triangles ?? 0).toLocaleString()} tris` })),
         onSelect: sid => { beginEdit("Select"); select(sid); commitEdit(); },
     });
-    if (selected()) {
-        W.horizontal(id, () => {
+    W.horizontal(id, () => {
+        if (selected()) {
             W.button(id, { id: "mesha-duplicate", text: Icons.label("copy", "Duplicate"), shortcut: "Ctrl+D", onClick: duplicateSelected });
             W.button(id, { id: "mesha-delete", text: Icons.label("trash", "Delete"), shortcut: "Del", onClick: removeSelected });
+        }
+        W.button(id, {
+            id: "mesha-clear-scene",
+            text: Icons.label("trash", "Clear Scene"),
+            tooltip: "Remove all objects from the scene",
+            disabled: !scene.instances.length && !scene.generator,
+            onClick: openClearSceneModal,
         });
-    }
+    });
 }
 
 /** What a parameter control edits: an instance's values, or the procedural scene's settings. */
