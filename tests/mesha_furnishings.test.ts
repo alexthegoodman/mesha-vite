@@ -311,3 +311,54 @@ describe("Mesha refrigerator", () => {
         expect(open.min[1]).toBeGreaterThan(-1e-4);
     });
 });
+
+describe("Mesha kitchen stove", () => {
+    it("rests on its feet across styles and opens to a real hollow oven cavity", () => {
+        for (const style of ["gas", "induction", "retro"]) {
+            const e = build("household.stove", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+        }
+        const values = { style: "gas", racks: 2 };
+        const shut = flatten(build("household.stove", { ...values, doorOpen: 0 }).mesh);
+        const open = flatten(build("household.stove", { ...values, doorOpen: 1 }).mesh);
+        const ovenYc = num("household.stove", values, "ovenYc");
+        const frontZ = num("household.stove", values, "frontZ");
+        expect(3 - cast(shut, [0, ovenYc, 3], [0, 0, -1])).toBeCloseTo(frontZ, 1);
+        expect(3 - cast(open, [0, ovenYc, 3], [0, 0, -1])).toBeLessThan(0);
+    });
+    it("slides the bottom warming drawer forward when opened", () => {
+        const shut = build("household.stove", { drawerOpen: 0 }).stats.bounds!;
+        const open = build("household.stove", { drawerOpen: 1 }).stats.bounds!;
+        expect(open.max[2]).toBeGreaterThan(shut.max[2] + 0.2);
+        expect(open.min[1]).toBeGreaterThan(-1e-4);
+    });
+});
+
+describe("Mesha phone booth", () => {
+    it("rests cleanly on its base across styles and opens to a hollow interior", () => {
+        for (const style of ["classic", "kiosk", "cyber"]) {
+            const e = build("street.phone_booth", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+        }
+        const values = { style: "classic" };
+        const shut = flatten(build("street.phone_booth", { ...values, doorOpen: 0 }).mesh);
+        const open = flatten(build("street.phone_booth", { ...values, doorOpen: 1 }).mesh);
+        const winYc = num("street.phone_booth", values, "winYc");
+        const frontZ = num("street.phone_booth", values, "frontZ");
+        expect(3 - cast(shut, [0.1, winYc, 3], [0, 0, -1])).toBeCloseTo(frontZ, 1);
+        expect(3 - cast(open, [0.1, winYc, 3], [0, 0, -1])).toBeLessThan(0);
+    });
+});
+
+describe("Mesha workbench", () => {
+    it("rests cleanly on feet or casters across styles and slides the top drawer open", () => {
+        for (const style of ["woodshop", "mechanic", "tech"]) {
+            const e = build("furniture.workbench", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+        }
+        const shut = build("furniture.workbench", { style: "mechanic", drawerOpen: 0 }).stats.bounds!;
+        const open = build("furniture.workbench", { style: "mechanic", drawerOpen: 1 }).stats.bounds!;
+        expect(open.max[2]).toBeGreaterThan(shut.max[2] + 0.18);
+        expect(open.min[1]).toBeGreaterThan(-1e-4);
+    });
+});
