@@ -8,12 +8,14 @@
     "server": "node server/main.ts",
     "link:mesha": "node scripts/link-yumon.mjs",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@types/node": "^26.6.6",
