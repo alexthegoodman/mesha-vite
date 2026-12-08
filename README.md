@@ -7,13 +7,13 @@ Procedural 3D model & scene GLB exporter
 Run directly with `npx`:
 
 ```bash
-npx mesha list
+npx mesha-cli list
 ```
 
 Or install globally:
 
 ```bash
-npm install -g mesha
+npm install -g mesha-cli
 ```
 
 Requires Node.js 22 or newer.
