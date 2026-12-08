@@ -459,6 +459,122 @@ describe("Mesha house", () => {
     });
 });
 
+describe("Mesha barn", () => {
+    const def = lookupObject("architecture.barn")!;
+    const evalBarn = (values: Record<string, unknown>) => {
+        const e = evaluateObject(def, values as never, lookupObject);
+        const n = (name: string) => Number(evaluateExpression(def, e.params, `=${name}`));
+        return { e, n, tris: flatten(e.mesh) };
+    };
+    const configs: Record<string, unknown>[] = [
+        {}, ...(def.presets ?? []).map(p => p.values),
+        { roofStyle: "gable", leanTo: "both", rearDoor: true },
+        { roofStyle: "monitor", cupola: true, hayloft: true, stalls: true },
+        { doorStyle: "hinged", doorOpen: 1 },
+        { doorStyle: "dutch", doorOpen: 1 },
+    ];
+
+    it("rests on y = 0 and has no rule violations across presets and variants", () => {
+        for (const values of configs) {
+            const { e } = evalBarn(values);
+            expect(e.violations, JSON.stringify(values)).toEqual([]);
+            expect(e.stats.bounds!.min[1], JSON.stringify(values)).toBeGreaterThanOrEqual(-1e-4);
+        }
+    });
+
+    it("has a real front doorway opening into the central alley", () => {
+        for (const doorStyle of ["sliding", "hinged", "dutch"] as const) {
+            const { n, tris } = evalBarn({ doorStyle, doorOpen: 1, rearDoor: false });
+            const y = n("pl") + 1.0;
+            const hit = castRay(tris, [0, y, n("D2") + 4], [0, 0, -1]);
+            expect(hit, doorStyle).toBeGreaterThan(4 + n("depth") - n("wall") - 0.3);
+            expect(castRay(tris, [0, y, 0], [0, -1, 0]), doorStyle).toBeCloseTo(1.0 - 0.005, 2);
+        }
+    });
+
+    it("has a real hayloft doorway opening in the front gable", () => {
+        const { n, tris } = evalBarn({ hayloft: true, loftDoor: true, loftDoorOpen: 1 });
+        const y = n("pl") + n("loftDoorY0") + n("loftDoorH") * 0.5;
+        const hit = castRay(tris, [0, y, n("D2") + 3], [0, 0, -1]);
+        expect(hit).toBeGreaterThan(3 + n("depth") - n("wall") - 0.3);
+    });
+
+    it("lifting the roof opens the hayloft and floor to view from above", () => {
+        const full = evalBarn({ hayloft: true });
+        const roofless = evalBarn({ hayloft: true, roofVisible: false });
+        expect(roofless.e.mesh.parts.some(p => p.region === "roof")).toBe(false);
+        const n = roofless.n;
+        const zLoft = n("zi0") + n("loftSpanD") * 0.5;
+        expect(castRay(full.tris, [0, 30, zLoft], [0, -1, 0])).toBeLessThan(30 - n("yRidge") + 0.2);
+        expect(30 - castRay(roofless.tris, [0, 30, zLoft], [0, -1, 0])).toBeCloseTo(n("loftY") + 0.045, 2);
+    });
+});
+
+describe("Mesha grain silo", () => {
+    const def = lookupObject("architecture.grain_silo")!;
+    const evalSilo = (values: Record<string, unknown>) => {
+        const e = evaluateObject(def, values as never, lookupObject);
+        const n = (name: string) => Number(evaluateExpression(def, e.params, `=${name}`));
+        return { e, n, tris: flatten(e.mesh) };
+    };
+    const configs: Record<string, unknown>[] = [
+        {}, ...(def.presets ?? []).map(p => p.values),
+        { roofStyle: "dome", chute: false, safetyCage: true, auger: true },
+        { roofStyle: "cone", roofRibs: true, roofVent: true, fillPipe: true },
+    ];
+
+    it("rests on y = 0 and has no rule violations across presets and variants", () => {
+        for (const values of configs) {
+            const { e } = evalSilo(values);
+            expect(e.violations, JSON.stringify(values)).toEqual([]);
+            expect(e.stats.bounds!.min[1], JSON.stringify(values)).toBeGreaterThanOrEqual(-1e-4);
+        }
+    });
+
+    it("reaches the expected apex height for dome and cone roofs and centers on X/Z", () => {
+        for (const roofStyle of ["dome", "cone"] as const) {
+            const { e, n } = evalSilo({ roofStyle, roofVent: false, fillPipe: false });
+            const b = e.stats.bounds!;
+            expect(b.max[1]).toBeGreaterThan(n("yApex") - 0.15);
+            expect(b.max[1]).toBeLessThan(n("yApex") + 0.25);
+            expect(b.min[0]).toBeLessThan(-n("R"));
+            expect(b.max[0]).toBeGreaterThan(n("R"));
+        }
+    });
+});
+
+describe("Mesha tractor", () => {
+    const def = lookupObject("transport.tractor")!;
+    const evalTractor = (values: Record<string, unknown>) => {
+        const e = evaluateObject(def, values as never, lookupObject);
+        const n = (name: string) => Number(evaluateExpression(def, e.params, `=${name}`));
+        return { e, n };
+    };
+    const configs: Record<string, unknown>[] = [
+        {}, ...(def.presets ?? []).map(p => p.values),
+        { cabStyle: "open", dualRear: false },
+        { cabStyle: "rops", steerAngle: -22 },
+        { cabStyle: "cab", dualRear: true, steerAngle: 25 },
+    ];
+
+    it("rests its tires on y = 0 and has no rule violations across presets and variants", () => {
+        for (const values of configs) {
+            const { e } = evalTractor(values);
+            expect(e.violations, JSON.stringify(values)).toEqual([]);
+            expect(e.stats.bounds!.min[1], JSON.stringify(values)).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], JSON.stringify(values)).toBeLessThan(0.03);
+        }
+    });
+
+    it("includes cab glazing in cab mode and widens footprint with dual rear tires", () => {
+        const open = evalTractor({ cabStyle: "open", dualRear: false });
+        const cab = evalTractor({ cabStyle: "cab", dualRear: true });
+        expect(open.e.mesh.parts.some(p => p.region === "glass")).toBe(false);
+        expect(cab.e.mesh.parts.some(p => p.region === "glass")).toBe(true);
+        expect(cab.e.stats.bounds!.max[0]).toBeGreaterThan(open.e.stats.bounds!.max[0] + open.n("wR") * 0.5);
+    });
+});
+
 describe("Mesha keep", () => {
     it("drops single copies of a repeat, seeing each copy's index", () => {
         const def: ObjectDef = {
