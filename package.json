@@ -2,7 +2,21 @@
   "name": "mesha",
   "private": false,
   "version": "0.1.0",
+  "description": "Procedural 3D model & scene GLB exporter",
+  "license": "MIT",
+  "author": "Alex Woodman",
+  "keywords": [
+    "3d",
+    "glb",
+    "gltf",
+    "procedural",
+    "models",
+    "cli"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "bin": {
     "mesha": "./dist-cli/mesha.mjs"
   },
@@ -15,20 +29,19 @@
     "link:mesha": "node scripts/link-yumon.mjs",
     "build": "tsc && vite build",
     "build:cli": "vite build --config vite.cli.config.ts",
+    "prepublishOnly": "npx vitest run tests/mesha_cli.test.ts && npm run build:cli",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@webgpu/types": "^0.1.74",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
     "@types/node": "^26.6.6",
+    "@webgpu/types": "^0.1.74",
     "gl-matrix": "^3.4.4",
     "hyperfield": "^0.2.0",
     "konva": "^10.13.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "webgpu": "^0.6.2"
   }
 }
