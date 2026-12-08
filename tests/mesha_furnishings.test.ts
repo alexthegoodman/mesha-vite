@@ -376,3 +376,66 @@ describe("Mesha crop", () => {
         expect(ridged).toBeGreaterThan(flat);
     });
 });
+
+describe("Mesha water tower", () => {
+    it("rests on y = 0 across all presets and toggles support, tank bottom, roof and catwalk", () => {
+        const def = lookupObject("architecture.water_tower")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("architecture.water_tower", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.05);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(500);
+        }
+        const trestle = build("architecture.water_tower", { supportStyle: "trestle", legCount: 6, tierCount: 3 });
+        const pedestal = build("architecture.water_tower", { supportStyle: "pedestal" });
+        expect(trestle.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(pedestal.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(trestle.stats.triangles).toBeGreaterThan(pedestal.stats.triangles);
+
+        const withCatwalk = build("architecture.water_tower", { catwalk: true, safetyCage: true, roofBeacon: true }).stats.triangles;
+        const bare = build("architecture.water_tower", { catwalk: false, safetyCage: false, roofBeacon: false }).stats.triangles;
+        expect(withCatwalk).toBeGreaterThan(bare);
+    });
+});
+
+describe("Mesha windmill", () => {
+    it("rests on y = 0 across all presets and supports both farm and tower styles", () => {
+        const def = lookupObject("architecture.windmill")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("architecture.windmill", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.05);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(300);
+        }
+        const farm = build("architecture.windmill", { style: "farm", bladeCount: 14, yawAngle: 45 });
+        const tower = build("architecture.windmill", { style: "tower", towerSides: 12, rotorSpin: 30 });
+        expect(farm.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(tower.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(farm.stats.triangles).toBeGreaterThan(tower.stats.triangles);
+    });
+});
+
+describe("Mesha traffic light", () => {
+    it("rests on y = 0 across all presets and switches active lamp materials", () => {
+        const def = lookupObject("street.traffic_light")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("street.traffic_light", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.05);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(200);
+        }
+        const red = build("street.traffic_light", { activeLight: "red" });
+        const green = build("street.traffic_light", { activeLight: "green" });
+        expect(red.materials.redLamp.id).toBe("glow.red");
+        expect(red.materials.greenLamp.id).toBe("glass.tinted");
+        expect(green.materials.greenLamp.id).toBe("glow.green");
+        expect(green.materials.redLamp.id).toBe("glass.tinted");
+
+        const mast = build("street.traffic_light", { style: "mast", headCount: 3 }).stats.triangles;
+        const post = build("street.traffic_light", { style: "post", pedSignal: false, controllerBox: false }).stats.triangles;
+        expect(mast).toBeGreaterThan(post);
+    });
+});
