@@ -1,5 +1,7 @@
 # Mesha Object Authoring Standards
 
+We do one object at a time usually, and we focus on realism and beauty, as well as customization.
+
 This document codifies the design, geometry, material, and testing standards for procedural `ObjectDef` assets in `src/mesha/library/`.
 
 ---

@@ -237,3 +237,77 @@ describe("Mesha vending machine", () => {
         expect(opened.min[1]).toBeGreaterThan(-1e-4);
     });
 });
+
+describe("Mesha arcade cabinet", () => {
+    it("rests on its feet across styles and recesses the lit screen behind glass", () => {
+        for (const style of ["upright", "candy", "bartop"]) {
+            const e = build("street.arcade_cabinet", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+        }
+        const upright = build("street.arcade_cabinet", { style: "upright" });
+        const screenYc = num("street.arcade_cabinet", { style: "upright" }, "screenYc");
+        const glassHit = 3 - cast(flatten(upright.mesh, ["glass"]), [0, screenYc, 3], [0, 0, -1]);
+        const glowHit = 3 - cast(flatten(upright.mesh, ["glow"]), [0, screenYc, 3], [0, 0, -1]);
+        expect(glassHit).toBeGreaterThan(glowHit);
+    });
+    it("swings the coin door open to reveal the coin bucket inside the hollow bay", () => {
+        const shut = build("street.arcade_cabinet", { style: "upright", coinDoorOpen: 0 });
+        const open = build("street.arcade_cabinet", { style: "upright", coinDoorOpen: 1 });
+        expect(open.stats.bounds!.max[2]).toBeGreaterThan(shut.stats.bounds!.max[2] + 0.1);
+        const coinDoorY0 = num("street.arcade_cabinet", { style: "upright" }, "coinDoorY0");
+        const coinBayH = num("street.arcade_cabinet", { style: "upright" }, "coinBayH");
+        const y = coinDoorY0 + coinBayH * 0.22;
+        const lowerFrontZ = num("street.arcade_cabinet", { style: "upright" }, "lowerFrontZ");
+        // With door closed, a ray hits the door near lowerFrontZ; with door open, it reaches the metal coin bucket inside.
+        const shutHit = 3 - cast(flatten(shut.mesh, ["dark", "metal"]), [0, y, 3], [0, 0, -1]);
+        const openHit = 3 - cast(flatten(open.mesh, ["dark", "metal"]), [0, y, 3], [0, 0, -1]);
+        expect(shutHit).toBeCloseTo(lowerFrontZ, 2);
+        expect(openHit).toBeLessThan(lowerFrontZ - 0.04);
+    });
+});
+
+describe("Mesha power generator", () => {
+    it("rests on the floor across styles and toggles power glow", () => {
+        for (const style of ["portable", "industrial", "fusion"]) {
+            const on = build("mechanical.generator", { style, running: true });
+            const off = build("mechanical.generator", { style, running: false });
+            expect(on.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+            expect(on.mesh.parts.some(p => p.region === "glow")).toBe(true);
+            expect(off.mesh.parts.some(p => p.region === "glow")).toBe(false);
+        }
+    });
+    it("swings the industrial service door open to expose the engine inside", () => {
+        const values = { style: "industrial", width: 0.9, height: 1.0, depth: 1.4 };
+        const shut = build("mechanical.generator", { ...values, doorOpen: 0 });
+        const open = build("mechanical.generator", { ...values, doorOpen: 1 });
+        expect(open.stats.bounds!.max[0]).toBeGreaterThan(shut.stats.bounds!.max[0] + 0.2);
+
+        const engYc = num("mechanical.generator", values, "engYc");
+        const shutHitX = 3 - cast(flatten(shut.mesh, ["body", "engine"]), [3, engYc, -0.05], [-1, 0, 0]);
+        const openHitX = 3 - cast(flatten(open.mesh, ["body", "engine"]), [3, engYc, -0.05], [-1, 0, 0]);
+        expect(shutHitX).toBeCloseTo(0.45, 2);
+        expect(openHitX).toBeLessThan(0.35);
+    });
+});
+
+describe("Mesha refrigerator", () => {
+    it("rests on its feet across styles and opens to a real hollow interior", () => {
+        for (const style of ["frenchDoor", "topFreezer", "retro"]) {
+            const e = build("household.refrigerator", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThan(-1e-4);
+        }
+        const values = { style: "frenchDoor", shelves: 3 };
+        const shut = flatten(build("household.refrigerator", { ...values, doorOpen: 0 }).mesh);
+        const open = flatten(build("household.refrigerator", { ...values, doorOpen: 1 }).mesh);
+        const freshYc = num("household.refrigerator", values, "freshYc");
+        const frontZ = num("household.refrigerator", values, "frontZ");
+        expect(3 - cast(shut, [0.1, freshYc, 3], [0, 0, -1])).toBeCloseTo(frontZ, 1);
+        expect(3 - cast(open, [0.1, freshYc, 3], [0, 0, -1])).toBeLessThan(0);
+    });
+    it("slides the French-door bottom freezer drawer forward when opened", () => {
+        const shut = build("household.refrigerator", { style: "frenchDoor", freezerOpen: 0 }).stats.bounds!;
+        const open = build("household.refrigerator", { style: "frenchDoor", freezerOpen: 1 }).stats.bounds!;
+        expect(open.max[2]).toBeGreaterThan(shut.max[2] + 0.25);
+        expect(open.min[1]).toBeGreaterThan(-1e-4);
+    });
+});
