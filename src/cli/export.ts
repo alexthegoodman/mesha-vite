@@ -27,6 +27,11 @@ import {
 import { evaluateScene, type SceneDef } from "../mesha/mesha_scene_def";
 import { vary } from "../mesha/mesha_variation";
 import type { Bounds } from "../mesha/mesha_mesh";
+import {
+    PbrMaterialCache,
+    resolvePartPbrMaterial,
+    type ResolvePbrOptions,
+} from "./pbr_materials";
 
 export type RangeSpec =
     | ParamValue[]
@@ -47,6 +52,10 @@ export interface ExportJob {
     skipInvalid?: boolean;
     strict?: boolean;
     dryRun?: boolean;
+    pbr?: boolean;
+    materials?: Record<string, string>;
+    materialsDir?: string;
+    includeHeight?: boolean;
 }
 
 export interface BatchConfig {
@@ -54,6 +63,10 @@ export interface BatchConfig {
     skipInvalid?: boolean;
     strict?: boolean;
     dryRun?: boolean;
+    pbr?: boolean;
+    materials?: Record<string, string>;
+    materialsDir?: string;
+    includeHeight?: boolean;
     jobs: ExportJob[];
 }
 
@@ -319,20 +332,22 @@ function formatFilename(pattern: string, vars: { id: string; index: number; seed
     return out;
 }
 
-function renderObjectToGlb(def: ObjectDef, params: ParamValues): { glb: Uint8Array; meshes: number; triangles: number; vertices: number; bounds: Bounds | null; violations: string[]; ms: number } {
+function renderObjectToGlb(def: ObjectDef, params: ParamValues, pbrOpts: ResolvePbrOptions = {}): { glb: Uint8Array; meshes: number; triangles: number; vertices: number; bounds: Bounds | null; violations: string[]; ms: number } {
     const evaluation = evaluateObject(def, params, lookupObject);
     const inst: Instance = { id: def.id, objectId: def.id, values: evaluation.params, position: [0, 0, 0], rotationY: 0, scale: 1, name: def.id };
     const baked = bakeInstance(inst, evaluation);
-    const glbInputs: GlbMeshInput[] = baked.meshes.map(m => ({
-        name: `${def.id}_${m.region}`,
-        positions: m.positions,
-        normals: m.normals,
-        uvs: m.uvs,
-        indices: m.indices,
-        textureRgba: materialTexture(m.material),
-        textureWidth: 4,
-        textureHeight: 4,
-    }));
+    const glbInputs: GlbMeshInput[] = baked.meshes.map(m => {
+        const pbr = resolvePartPbrMaterial(m.region, m.material, pbrOpts);
+        return {
+            name: `${def.id}_${m.region}`,
+            positions: m.positions,
+            normals: m.normals,
+            uvs: m.uvs,
+            indices: m.indices,
+            ...(pbr ? { pbr } : {}),
+            ...(!pbr?.baseColorPng ? { textureRgba: materialTexture(m.material), textureWidth: 4, textureHeight: 4 } : {}),
+        };
+    });
     const glb = buildGlb(glbInputs);
     return {
         glb,
@@ -345,7 +360,7 @@ function renderObjectToGlb(def: ObjectDef, params: ParamValues): { glb: Uint8Arr
     };
 }
 
-function renderSceneToGlb(def: SceneDef, params: ParamValues): { glb: Uint8Array; meshes: number; triangles: number; vertices: number; bounds: Bounds | null; violations: string[]; ms: number } {
+function renderSceneToGlb(def: SceneDef, params: ParamValues, pbrOpts: ResolvePbrOptions = {}): { glb: Uint8Array; meshes: number; triangles: number; vertices: number; bounds: Bounds | null; violations: string[]; ms: number } {
     const t0 = performance.now();
     const scEval = evaluateScene(def, params, lookupObject);
     const instances: Instance[] = scEval.placements.map((pl, idx) => ({
@@ -369,15 +384,15 @@ function renderSceneToGlb(def: SceneDef, params: ParamValues): { glb: Uint8Array
         vertices += baked.evaluation.stats.vertices;
         const safeName = (inst.name ?? inst.objectId).replace(/[^A-Za-z0-9_-]/g, "_");
         for (const m of baked.meshes) {
+            const pbr = resolvePartPbrMaterial(m.region, m.material, pbrOpts);
             glbInputs.push({
                 name: `${safeName}_${m.region}`,
                 positions: m.positions,
                 normals: m.normals,
                 uvs: m.uvs,
                 indices: m.indices,
-                textureRgba: materialTexture(m.material),
-                textureWidth: 4,
-                textureHeight: 4,
+                ...(pbr ? { pbr } : {}),
+                ...(!pbr?.baseColorPng ? { textureRgba: materialTexture(m.material), textureWidth: 4, textureHeight: 4 } : {}),
             });
         }
     }
@@ -393,7 +408,19 @@ function renderSceneToGlb(def: SceneDef, params: ParamValues): { glb: Uint8Array
     };
 }
 
-export async function runExportJob(job: ExportJob, defaults: { outDir?: string; skipInvalid?: boolean; strict?: boolean; dryRun?: boolean } = {}): Promise<ExportBatchSummary> {
+export interface ExportJobDefaults {
+    outDir?: string;
+    skipInvalid?: boolean;
+    strict?: boolean;
+    dryRun?: boolean;
+    pbr?: boolean;
+    materials?: Record<string, string>;
+    materialsDir?: string;
+    includeHeight?: boolean;
+    pbrCache?: PbrMaterialCache;
+}
+
+export async function runExportJob(job: ExportJob, defaults: ExportJobDefaults = {}): Promise<ExportBatchSummary> {
     const isScene = Boolean(job.scene);
     const def = isScene ? lookupScene(job.id) : lookupObject(job.id);
     if (!def) {
@@ -402,6 +429,22 @@ export async function runExportJob(job: ExportJob, defaults: { outDir?: string; 
     const skipInvalid = job.skipInvalid ?? defaults.skipInvalid ?? false;
     const strict = job.strict ?? defaults.strict ?? false;
     const dryRun = job.dryRun ?? defaults.dryRun ?? false;
+
+    const autoPbr = job.pbr ?? defaults.pbr ?? false;
+    const explicitMaterials = (defaults.materials || job.materials)
+        ? { ...(defaults.materials ?? {}), ...(job.materials ?? {}) }
+        : undefined;
+    const includeHeight = job.includeHeight ?? defaults.includeHeight ?? true;
+    const materialsDir = job.materialsDir ?? defaults.materialsDir;
+    const needsPbr = autoPbr || Boolean(explicitMaterials && Object.keys(explicitMaterials).length > 0);
+    const pbrCache = needsPbr
+        ? (materialsDir && materialsDir !== defaults.pbrCache?.dir
+            ? new PbrMaterialCache(materialsDir)
+            : (defaults.pbrCache ?? new PbrMaterialCache(materialsDir)))
+        : undefined;
+    const pbrOpts: ResolvePbrOptions = needsPbr
+        ? { autoPbr, explicitMaterials, includeHeight, cache: pbrCache }
+        : {};
 
     const configs = buildConfigList(def, def.presets, job);
     const isSingle = configs.length === 1;
@@ -460,8 +503,8 @@ export async function runExportJob(job: ExportJob, defaults: { outDir?: string; 
         }
 
         const rendered = isScene
-            ? renderSceneToGlb(def as SceneDef, cfg.params)
-            : renderObjectToGlb(def as ObjectDef, cfg.params);
+            ? renderSceneToGlb(def as SceneDef, cfg.params, pbrOpts)
+            : renderObjectToGlb(def as ObjectDef, cfg.params, pbrOpts);
 
         await mkdir(dirname(outPath), { recursive: true });
         await writeFile(outPath, rendered.glb);
@@ -494,12 +537,19 @@ export async function runBatchConfig(config: BatchConfig): Promise<ExportBatchSu
     let exported = 0;
     let skipped = 0;
     let failed = 0;
+    const needsBatchCache = Boolean(config.pbr || config.materials || config.jobs.some(j => j.pbr || j.materials));
+    const pbrCache = needsBatchCache ? new PbrMaterialCache(config.materialsDir) : undefined;
     for (const job of config.jobs) {
         const res = await runExportJob(job, {
             outDir: config.outDir,
             skipInvalid: config.skipInvalid,
             strict: config.strict,
             dryRun: config.dryRun,
+            pbr: config.pbr,
+            materials: config.materials,
+            materialsDir: config.materialsDir,
+            includeHeight: config.includeHeight,
+            pbrCache,
         });
         exported += res.exported;
         skipped += res.skipped;

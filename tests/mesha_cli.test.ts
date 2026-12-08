@@ -3,7 +3,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspectDefinition, listDefinitions, parseRangeString, runExportJob } from "../src/cli/export";
+import { listPbrMaterials } from "../src/cli/pbr_materials";
 import { SCENES } from "../src/mesha/scenes";
+
+function parseGlbJson(bytes: Buffer): Record<string, unknown> {
+    const jsonLen = bytes.readUInt32LE(12);
+    const jsonStr = bytes.subarray(20, 20 + jsonLen).toString("utf8").trim();
+    return JSON.parse(jsonStr);
+}
 
 const tempDirs: string[] = [];
 async function makeTempDir() {
@@ -88,5 +95,77 @@ describe("Mesha CLI", () => {
         expect(res.items[0].stats.meshes).toBeGreaterThan(0);
         const bytes = await readFile(outFile);
         expect(bytes.subarray(0, 4).toString("ascii")).toBe("glTF");
+    });
+
+    it("lists available PBR material sets and bakes PBR maps into GLB parts", async () => {
+        const mats = listPbrMaterials();
+        expect(mats).toContain("fieldstone");
+        expect(mats).toContain("wood-oak");
+        expect(mats).toContain("roof-standing-seam");
+
+        const dir = await makeTempDir();
+        const outFile = join(dir, "table_pbr.glb");
+        const res = await runExportJob({
+            id: "furniture.table",
+            preset: "Farmhouse dining",
+            pbr: true,
+            materials: { legs: "wood-walnut" },
+            out: outFile,
+        });
+        expect(res.exported).toBe(1);
+
+        const bytes = await readFile(outFile);
+        const gltf = parseGlbJson(bytes) as {
+            materials: Array<{
+                name: string;
+                pbrMetallicRoughness: {
+                    baseColorTexture?: { index: number };
+                    metallicRoughnessTexture?: { index: number };
+                };
+                normalTexture?: { index: number };
+                extras?: { pbrMaterial?: string; heightTexture?: { index: number } };
+            }>;
+            samplers?: Array<{ wrapS: number; wrapT: number }>;
+            textures?: unknown[];
+            images?: unknown[];
+        };
+
+        expect(gltf.samplers?.[0]).toMatchObject({ wrapS: 10497, wrapT: 10497 });
+        const topMat = gltf.materials.find(m => m.extras?.pbrMaterial === "wood-oak");
+        const legMat = gltf.materials.find(m => m.extras?.pbrMaterial === "wood-walnut");
+        expect(topMat).toBeDefined();
+        expect(legMat).toBeDefined();
+        expect(topMat?.pbrMetallicRoughness.baseColorTexture).toBeDefined();
+        expect(topMat?.pbrMetallicRoughness.metallicRoughnessTexture).toBeDefined();
+        expect(topMat?.normalTexture).toBeDefined();
+        expect(topMat?.extras?.heightTexture).toBeDefined();
+    });
+
+    it("deduplicates shared PBR images and respects includeHeight=false", async () => {
+        const dir = await makeTempDir();
+        const outFile = join(dir, "table_shared.glb");
+        await runExportJob({
+            id: "furniture.table",
+            materials: { "*": "fieldstone" },
+            includeHeight: false,
+            out: outFile,
+        });
+        const gltf = parseGlbJson(await readFile(outFile)) as {
+            materials: Array<{ extras?: { pbrMaterial?: string; heightTexture?: { index: number } } }>;
+            images?: unknown[];
+        };
+        // Both top and legs use fieldstone: 3 images (basecolor, normal, metallicRoughness) shared, no height
+        expect(gltf.images?.length).toBe(3);
+        expect(gltf.materials.every(m => m.extras?.pbrMaterial === "fieldstone")).toBe(true);
+        expect(gltf.materials.every(m => m.extras?.heightTexture === undefined)).toBe(true);
+    });
+
+    it("throws a helpful error for unknown PBR material names", async () => {
+        const dir = await makeTempDir();
+        await expect(runExportJob({
+            id: "furniture.table",
+            materials: { top: "nonexistent-material" },
+            out: join(dir, "bad.glb"),
+        })).rejects.toThrow(/Unknown PBR material "nonexistent-material"/);
     });
 });

@@ -15,6 +15,7 @@ import {
     runBatchConfig,
     runExportJob,
 } from "./export";
+import { defaultMaterialsDir, listPbrMaterials } from "./pbr_materials";
 
 const HELP = `mesha - Procedural 3D model & scene GLB exporter
 
@@ -28,6 +29,7 @@ LIST OPTIONS:
   --query <text>                     Search id, name, description, and tags
   --include-components               Include reusable component definitions
   --scenes                           List procedural scenes instead of objects
+  --materials                        List available PBR material sets in ./materials
   --json                             Output machine-readable JSON
 
 INSPECT OPTIONS:
@@ -53,6 +55,11 @@ EXPORT OPTIONS:
   --skip-invalid                     Skip combinations that violate object rules
   --strict                           Abort with non-zero exit code on any rule violation
   --dry-run                          Resolve parameters & check rules without writing GLBs
+  --pbr                              Auto-apply matching PBR textures from ./materials
+  --material <region=name>           Assign a PBR material to a part/region (repeatable; "*" for all)
+  --materials <json>                 JSON map of { region: pbrMaterial } overrides
+  --materials-dir <path>             Custom directory of PBR material folders (default: ./materials)
+  --no-height                        Omit height.png from GLB material extras
   --json                             Output machine-readable JSON summary
 
 EXAMPLES:
@@ -146,6 +153,20 @@ async function main() {
     }
 
     if (cmd === "list") {
+        if (asBool(flags.materials)) {
+            const dir = asString(flags["materials-dir"]) ?? defaultMaterialsDir();
+            const mats = listPbrMaterials(dir);
+            if (json) {
+                console.log(JSON.stringify(mats, null, 2));
+                return;
+            }
+            if (!mats.length) {
+                console.log(`No PBR materials found in ${dir}.`);
+                return;
+            }
+            for (const m of mats) console.log(m);
+            return;
+        }
         const items = listDefinitions({
             category: asString(flags.category),
             query: asString(flags.query),
@@ -213,6 +234,21 @@ async function main() {
         const strict = asBool(flags.strict);
         const dryRun = asBool(flags["dry-run"]);
         const outDir = asString(flags.out);
+        const pbr = asBool(flags.pbr);
+        const materialsDir = asString(flags["materials-dir"]);
+        const includeHeight = flags["no-height"] ? false : undefined;
+
+        const explicitMaterials: Record<string, string> = {};
+        const rawMaterialsJson = asString(flags.materials);
+        if (rawMaterialsJson) Object.assign(explicitMaterials, JSON.parse(rawMaterialsJson));
+        for (const kv of asArray(flags.material)) {
+            const eq = kv.indexOf("=");
+            if (eq === -1) throw new Error(`Invalid --material "${kv}", expected region=material.`);
+            const region = kv.slice(0, eq).trim();
+            const mat = kv.slice(eq + 1).trim();
+            explicitMaterials[region] = mat;
+        }
+        const hasExplicitMaterials = Object.keys(explicitMaterials).length > 0;
 
         if (configPath) {
             const raw = JSON.parse(await readFile(resolve(configPath), "utf8")) as BatchConfig | ExportJob[];
@@ -221,6 +257,10 @@ async function main() {
             if (skipInvalid) batch.skipInvalid = true;
             if (strict) batch.strict = true;
             if (dryRun) batch.dryRun = true;
+            if (pbr) batch.pbr = true;
+            if (materialsDir) batch.materialsDir = materialsDir;
+            if (includeHeight !== undefined) batch.includeHeight = includeHeight;
+            if (hasExplicitMaterials) batch.materials = { ...(batch.materials ?? {}), ...explicitMaterials };
             const summary = await runBatchConfig(batch);
             printExportSummary(summary, json);
             return;
@@ -270,6 +310,10 @@ async function main() {
             skipInvalid,
             strict,
             dryRun,
+            ...(pbr ? { pbr } : {}),
+            ...(hasExplicitMaterials ? { materials: explicitMaterials } : {}),
+            ...(materialsDir ? { materialsDir } : {}),
+            ...(includeHeight !== undefined ? { includeHeight } : {}),
         };
 
         const summary = await runExportJob(job);

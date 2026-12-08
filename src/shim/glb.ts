@@ -1,3 +1,22 @@
+export interface GlbPbrMaterialInput {
+    name?: string;
+    /** Pre-encoded PNG bytes for baseColorTexture (sRGB). */
+    baseColorPng?: Uint8Array;
+    /** Pre-encoded PNG bytes for normalTexture (linear tangent-space, +Y up). */
+    normalPng?: Uint8Array;
+    /** Pre-encoded PNG bytes for metallicRoughnessTexture (linear: G=roughness, B=metallic). */
+    metallicRoughnessPng?: Uint8Array;
+    /** Pre-encoded PNG bytes for height map (linear), stored in material.extras.heightTexture for parallax occlusion. */
+    heightPng?: Uint8Array;
+    baseColorFactor?: [number, number, number, number];
+    metallicFactor?: number;
+    roughnessFactor?: number;
+    emissiveFactor?: [number, number, number];
+    alphaMode?: "OPAQUE" | "MASK" | "BLEND";
+    doubleSided?: boolean;
+    materialId?: string;
+}
+
 export interface GlbMeshInput {
     name: string;
     positions: number[] | Float32Array;
@@ -7,6 +26,7 @@ export interface GlbMeshInput {
     textureRgba?: Uint8Array;
     textureWidth?: number;
     textureHeight?: number;
+    pbr?: GlbPbrMaterialInput;
 }
 
 const CRC_TABLE = (() => {
@@ -91,6 +111,42 @@ export function buildGlb(meshes: GlbMeshInput[]): Uint8Array {
     const materials: Record<string, unknown>[] = [];
     const textures: Record<string, unknown>[] = [];
     const images: Record<string, unknown>[] = [];
+    const samplers: Record<string, unknown>[] = [];
+
+    const imageCache = new Map<Uint8Array, number>();
+    const textureCache = new Map<string, number>();
+    const pbrMatCache = new Map<GlbPbrMaterialInput, number>();
+
+    const getTilingSampler = (): number => {
+        if (samplers.length === 0) {
+            samplers.push({
+                magFilter: 9729, // LINEAR
+                minFilter: 9987, // LINEAR_MIPMAP_LINEAR
+                wrapS: 10497, // REPEAT
+                wrapT: 10497, // REPEAT
+            });
+        }
+        return 0;
+    };
+
+    const addPngTexture = (png: Uint8Array, withSampler = true): number => {
+        let imgIdx = imageCache.get(png);
+        if (imgIdx === undefined) {
+            const imgView = appendBytes(png);
+            imgIdx = images.length;
+            images.push({ bufferView: imgView, mimeType: "image/png" });
+            imageCache.set(png, imgIdx);
+        }
+        const samplerIdx = withSampler ? getTilingSampler() : -1;
+        const texKey = `${imgIdx}:${samplerIdx}`;
+        let texIdx = textureCache.get(texKey);
+        if (texIdx === undefined) {
+            texIdx = textures.length;
+            textures.push(samplerIdx >= 0 ? { sampler: samplerIdx, source: imgIdx } : { source: imgIdx });
+            textureCache.set(texKey, texIdx);
+        }
+        return texIdx;
+    };
 
     const appendBytes = (bytes: Uint8Array, target?: number): number => {
         const pad = (4 - (byteOffset % 4)) % 4;
@@ -138,7 +194,59 @@ export function buildGlb(meshes: GlbMeshInput[]): Uint8Array {
         accessors.push({ bufferView: idxView, componentType: 5125, count: idx.length, type: "SCALAR" });
 
         let materialIndex: number | undefined;
-        if (m.textureRgba && m.textureWidth && m.textureHeight) {
+        if (m.pbr) {
+            const cachedMat = pbrMatCache.get(m.pbr);
+            if (cachedMat !== undefined) {
+                materialIndex = cachedMat;
+            } else {
+                const pbr = m.pbr;
+                const pbrMetallicRoughness: Record<string, unknown> = {};
+                if (pbr.baseColorPng) {
+                    pbrMetallicRoughness.baseColorTexture = { index: addPngTexture(pbr.baseColorPng, true) };
+                } else if (m.textureRgba && m.textureWidth && m.textureHeight) {
+                    const png = encodePngRgba(m.textureRgba, m.textureWidth, m.textureHeight);
+                    pbrMetallicRoughness.baseColorTexture = { index: addPngTexture(png, false) };
+                }
+                if (pbr.baseColorFactor) {
+                    pbrMetallicRoughness.baseColorFactor = pbr.baseColorFactor;
+                }
+                if (pbr.metallicRoughnessPng) {
+                    pbrMetallicRoughness.metallicRoughnessTexture = { index: addPngTexture(pbr.metallicRoughnessPng, true) };
+                }
+                pbrMetallicRoughness.metallicFactor = pbr.metallicFactor ?? (pbr.metallicRoughnessPng ? 1.0 : 0.0);
+                pbrMetallicRoughness.roughnessFactor = pbr.roughnessFactor ?? (pbr.metallicRoughnessPng ? 1.0 : 0.6);
+
+                const matDef: Record<string, unknown> = {
+                    name: pbr.name ?? `${m.name}_mat`,
+                    pbrMetallicRoughness,
+                };
+                if (pbr.normalPng) {
+                    matDef.normalTexture = { index: addPngTexture(pbr.normalPng, true) };
+                }
+                if (pbr.emissiveFactor) {
+                    matDef.emissiveFactor = pbr.emissiveFactor;
+                }
+                if (pbr.alphaMode && pbr.alphaMode !== "OPAQUE") {
+                    matDef.alphaMode = pbr.alphaMode;
+                }
+                if (pbr.doubleSided) {
+                    matDef.doubleSided = true;
+                }
+                let heightTexIdx: number | undefined;
+                if (pbr.heightPng) {
+                    heightTexIdx = addPngTexture(pbr.heightPng, true);
+                }
+                if (pbr.materialId || heightTexIdx !== undefined) {
+                    const extras: Record<string, unknown> = {};
+                    if (pbr.materialId) extras.pbrMaterial = pbr.materialId;
+                    if (heightTexIdx !== undefined) extras.heightTexture = { index: heightTexIdx };
+                    matDef.extras = extras;
+                }
+                materialIndex = materials.length;
+                materials.push(matDef);
+                pbrMatCache.set(m.pbr, materialIndex);
+            }
+        } else if (m.textureRgba && m.textureWidth && m.textureHeight) {
             const png = encodePngRgba(m.textureRgba, m.textureWidth, m.textureHeight);
             const imgView = appendBytes(png);
             const imgIdx = images.length;
@@ -180,6 +288,7 @@ export function buildGlb(meshes: GlbMeshInput[]): Uint8Array {
     if (materials.length) gltf.materials = materials;
     if (textures.length) gltf.textures = textures;
     if (images.length) gltf.images = images;
+    if (samplers.length) gltf.samplers = samplers;
 
     const jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
     const jsonPad = (4 - (jsonBytes.length % 4)) % 4;
