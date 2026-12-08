@@ -33,6 +33,7 @@ LIST OPTIONS:
   --query <text>                     Search id, name, description, and tags
   --include-components               Include reusable component definitions
   --scenes                           List procedural scenes instead of objects
+  --materials                        List available PBR material sets in ./materials
   --json                             Output machine-readable JSON
 ```
 
@@ -62,6 +63,11 @@ EXPORT OPTIONS:
   --skip-invalid                     Skip combinations that violate object rules
   --strict                           Abort with non-zero exit code on any rule violation
   --dry-run                          Resolve parameters & check rules without writing GLBs
+  --pbr                              Auto-apply matching PBR textures from ./materials
+  --material <region=name>           Assign a PBR material to a part/region (repeatable; "*" for all)
+  --materials <json>                 JSON map of { region: pbrMaterial } overrides
+  --materials-dir <path>             Custom directory of PBR material folders (default: ./materials)
+  --no-height                        Omit height.png from GLB material extras
   --json                             Output machine-readable JSON summary
 ```
 
@@ -74,6 +80,29 @@ EXAMPLES:
   mesha export furniture.chair --vary 5 --amount 0.6 --seed 10 --out ./chairs
   mesha export --config ./batch.json --json
 ```
+
+## PBR Materials
+
+By default, `mesha export` bakes each part's built-in `MaterialPreset` as a compact 4×4 color texture in the GLB. You can also embed full PBR texture sets from `./materials` (or a custom directory via `--materials-dir`):
+
+- **List available material sets**: `mesha list --materials`
+- **Auto-apply matching PBR maps (`--pbr`)**: Maps each part's `MaterialPreset` (e.g., `masonry.concrete`, `metal.steel`, `wood.oak`, `composite.slate`) to its corresponding folder in `./materials`. Unmapped presets (such as glass, emissive `glow.*`, and `paint.*`) fall back to flat PBR factors.
+- **Override specific regions (`--material` / `--materials`)**: Assign a material folder to a named part region (or `*` for all regions), or pass `none` / `flat` to keep a region as flat PBR. Explicit overrides take precedence over `--pbr` and can also be used without `--pbr`.
+- **Omit height maps (`--no-height`)**: Excludes `height.png` from GLB material extras for smaller files.
+- **Batch manifests (`--config`)**: Supports `"pbr": true`, `"materials": { "<region>": "<folder>" }`, `"materialsDir": "<path>"`, and `"noHeight": true` at the top level or per job.
+
+```bash
+# Auto-apply matching PBR maps from ./materials
+mesha export architecture.city_block --preset "Concrete block" --pbr --out ./tower.glb
+
+# Override specific part regions (or "*" for all parts)
+mesha export furniture.table --material top=wood-walnut --material legs=brushed-metal --out ./table.glb
+
+# Batch-export a scene manifest with PBR materials
+mesha export --config ./example-scenes/cyberpunk-scene/manifest.json --pbr
+```
+
+Each folder under `./materials/<name>/` expects `basecolor.png` (sRGB) and optional `normal.png` (+Y OpenGL tangent-space), `roughness.png`, `metallic.png`, and `height.png` (linear).
 
 ## Style & Biome Recipes (Presets & Parameters)
 
