@@ -362,3 +362,17 @@ describe("Mesha workbench", () => {
         expect(open.min[1]).toBeGreaterThan(-1e-4);
     });
 });
+
+describe("Mesha crop", () => {
+    it("rests on y = 0 across all presets and toggles soil ridges", () => {
+        const def = lookupObject("nature.crop")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("nature.crop", preset.values);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(100);
+        }
+        const ridged = build("nature.crop", { style: "corn", soilMound: true }).stats.triangles;
+        const flat = build("nature.crop", { style: "corn", soilMound: false }).stats.triangles;
+        expect(ridged).toBeGreaterThan(flat);
+    });
+});
