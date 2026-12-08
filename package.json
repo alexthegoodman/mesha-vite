@@ -3,6 +3,12 @@
   "private": false,
   "version": "0.1.0",
   "description": "Generate endless procedural models in batch form as GLB via CLI",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexthegoodman/mesha-vite.git"
+  },
+  "homepage": "https://github.com/alexthegoodman/mesha-vite#readme",
+  "bugs": "https://github.com/alexthegoodman/mesha-vite/issues",
   "license": "MIT",
   "author": "Alex Woodman",
   "keywords": [
