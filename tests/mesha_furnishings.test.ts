@@ -499,3 +499,93 @@ describe("Mesha excavator", () => {
         expect(swung.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
     });
 });
+
+describe("Mesha fire hydrant", () => {
+    it("rests cleanly on y = 0 across all presets and styles", () => {
+        const hydrantDef = def("street.hydrant");
+        for (const preset of hydrantDef.presets ?? []) {
+            const e = build("street.hydrant", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+        expect(build("street.hydrant", { height: 0.9, stemNut: true }).stats.bounds!.max[1]).toBeCloseTo(0.9, 1);
+    });
+
+    it("opens a real hollow pumper bore when uncapped and adds side nozzles symmetrically", () => {
+        const capped = build("street.hydrant", { hasPumper: true, openCap: false });
+        const uncapped = build("street.hydrant", { hasPumper: true, openCap: true });
+        const nozzleY = num("street.hydrant", {}, "nozzleY");
+        const hitCapped = 2 - cast(flatten(capped.mesh), [0, nozzleY, 2], [0, 0, -1]);
+        const hitUncapped = 2 - cast(flatten(uncapped.mesh), [0, nozzleY, 2], [0, 0, -1]);
+        // Uncapped pumper exposes the recessed bore behind the cap plane.
+        expect(hitCapped).toBeGreaterThan(hitUncapped + 0.04);
+
+        const noSides = build("street.hydrant", { sideNozzles: 0 }).stats.bounds!;
+        const twoSides = build("street.hydrant", { sideNozzles: 2, nozzleAngle: 90 }).stats.bounds!;
+        expect(twoSides.max[0]).toBeGreaterThan(noSides.max[0] + 0.04);
+        expect(twoSides.min[0]).toBeLessThan(noSides.min[0] - 0.04);
+    });
+});
+
+describe("Mesha trash bin", () => {
+    it("rests cleanly on y = 0 across all presets and styles", () => {
+        const binDef = def("street.trash_bin");
+        for (const preset of binDef.presets ?? []) {
+            const e = build("street.trash_bin", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+        for (const style of ["slatted", "cylindrical", "wheeled"]) {
+            const e = build("street.trash_bin", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+        }
+    });
+
+    it("swings the dome push-flap inward and lifts the hinged flat lid open into the hollow liner", () => {
+        const flapShut = build("street.trash_bin", { style: "cylindrical", lidStyle: "dome", open: 0 });
+        const flapOpen = build("street.trash_bin", { style: "cylindrical", lidStyle: "dome", open: 1 });
+        const bodyH = num("street.trash_bin", { style: "cylindrical", lidStyle: "dome" }, "bodyH");
+        const lidH = num("street.trash_bin", { style: "cylindrical", lidStyle: "dome" }, "lidH");
+        const flapY = bodyH + lidH * 0.35;
+        const hitShut = 2 - cast(flatten(flapShut.mesh), [0, flapY, 2], [0, 0, -1]);
+        const hitOpen = 2 - cast(flatten(flapOpen.mesh), [0, flapY, 2], [0, 0, -1]);
+        expect(hitShut).toBeGreaterThan(hitOpen + 0.05);
+
+        const lidShut = build("street.trash_bin", { style: "wheeled", lidStyle: "flat", open: 0, hasLiner: true });
+        const lidOpen = build("street.trash_bin", { style: "wheeled", lidStyle: "flat", open: 1, hasLiner: true });
+        expect(lidOpen.stats.bounds!.max[1]).toBeGreaterThan(lidShut.stats.bounds!.max[1] + 0.25);
+        // Looking straight down from above hits the bottom of the inner liner when open.
+        const downOpen = 2 - cast(flatten(lidOpen.mesh), [0, 2, 0], [0, -1, 0]);
+        expect(downOpen).toBeLessThan(0.2);
+    });
+});
+
+describe("Mesha street bench", () => {
+    it("rests cleanly on y = 0 across all presets and styles, centered on X = 0", () => {
+        const benchDef = def("street.bench");
+        for (const preset of benchDef.presets ?? []) {
+            const e = build("street.bench", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+            expect(e.stats.bounds!.max[0] + e.stats.bounds!.min[0], preset.name).toBeCloseTo(0, 3);
+        }
+        for (const style of ["park", "modern", "stone"]) {
+            const e = build("street.bench", { style });
+            expect(e.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+        }
+    });
+
+    it("adds a center support frame past 2 m, toggles backrest and center divider arm", () => {
+        const shortBench = build("street.bench", { length: 1.6, backrest: false, armrests: false, centerArm: false });
+        const longBench = build("street.bench", { length: 2.2, backrest: true, armrests: true, centerArm: true });
+        expect(longBench.stats.bounds!.max[1]).toBeGreaterThan(shortBench.stats.bounds!.max[1] + 0.3);
+        expect(longBench.stats.bounds!.max[0] - longBench.stats.bounds!.min[0]).toBeCloseTo(2.2, 2);
+        // Center divider armrest adds geometry at X = 0 above the seat height.
+        const withCenter = build("street.bench", { backrest: false, armrests: false, centerArm: true });
+        const withoutCenter = build("street.bench", { backrest: false, armrests: false, centerArm: false });
+        expect(withCenter.stats.bounds!.max[1]).toBeGreaterThan(withoutCenter.stats.bounds!.max[1] + 0.1);
+    });
+});
