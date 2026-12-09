@@ -1,6 +1,10 @@
 # Mesha
 
-Procedural 3D model & scene GLB exporter
+Why use your precious tokens on recreating these models? I have created them for you, in procedural form for max personalization!
+
+You can test and try all the models here: https://mesha.indie-machine.com/
+
+Hand the CLI to your agent, so your agent can focus on gameplay mechanics and logic.
 
 ## Installation
 
