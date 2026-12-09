@@ -1,23 +1,8 @@
 # Roadmap
 
-Musical instruments
-
-Pianos, organs, guitars, drums, violins, synthesizers.Marine and naval
-
-Submarines, sailboats, yachts, cargo ships, fishing boats.Aviation
-
-Airliners, biplanes, helicopters, gliders, spacecraft.Industrial
-
-Conveyors, cranes, presses, forklifts, compressors.Sports and recreation
-
-Bicycles, skateboards, basketball hoops, gym equipment.Electronics
-
-Computers, monitors, televisions, speakers, cameras.
-
 A. Musical instruments
 
 - household.grand_piano
-- household.upright_piano
 - household.guitar
 - household.drum_kit
 - household.violin
@@ -33,13 +18,15 @@ B. Marine transportation
 - transport.fishing_boat
 - transport.speedboat
 - transport.aircraft_carrier
+- lakeside or oceanside dock
+- life jackets
+- inflatable tubes
+- jetski
 
 C. Aviation
 
 - transport.airliner
 - transport.biplane
-- transport.private_jet
-- transport.glider
 - transport.spacecraft
 - transport.hot_air_balloon
 
@@ -62,6 +49,7 @@ E. Industrial and construction
 - mechanical.crane
 - mechanical.compressor
 - mechanical.hydraulic_press
+- shipping port equipment
 
 F. Electronics and office equipment
 
