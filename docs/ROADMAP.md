@@ -53,8 +53,8 @@ E. Industrial and construction
 
 F. Electronics and office equipment
 
-- electronics.desktop_computer
-- electronics.laptop
+- electronics.desktop_computer (complete)
+- electronics.laptop (complete)
 - electronics.television
 - electronics.camera
 - electronics.projector

@@ -744,3 +744,126 @@ describe("Mesha office props (pen, stapler, notebook, keyboard, desk organizer)"
         expect(openD).toBeGreaterThan(shutD + 0.05);
     });
 });
+
+describe("Mesha toilet", () => {
+    it("rests cleanly on y = 0 across all styles and presets", () => {
+        const d = def("household.toilet");
+        for (const preset of d.presets ?? []) {
+            const e = build("household.toilet", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+    });
+
+    it("has a genuinely hollow bowl and a hinged lid that opens to reveal water or trap floor", () => {
+        const rimH = num("household.toilet", {}, "rimHeight");
+        const bowlZc = num("household.toilet", {}, "bowlZc");
+
+        // Closed lid blocks the bowl from above.
+        const closed = flatten(build("household.toilet", { lidOpen: 0, seatOpen: 0 }).mesh);
+        const hitClosed = 1.5 - cast(closed, [0, 1.5, bowlZc], [0, -1, 0]);
+        expect(hitClosed).toBeGreaterThan(rimH);
+
+        // Open lid & seat reveal the water surface inside the bowl below rimHeight.
+        const openWet = flatten(build("household.toilet", { lidOpen: 1, seatOpen: 1, waterLevel: 0.65 }).mesh);
+        const waterY = num("household.toilet", { waterLevel: 0.65 }, "waterY");
+        const hitWater = 1.5 - cast(openWet, [0, 1.5, bowlZc], [0, -1, 0]);
+        expect(hitWater).toBeCloseTo(waterY, 2);
+        expect(hitWater).toBeLessThan(rimH - 0.04);
+
+        // Drained bowl hits the deeper trap floor.
+        const openDry = flatten(build("household.toilet", { lidOpen: 1, seatOpen: 1, waterLevel: 0 }).mesh);
+        const trapY = num("household.toilet", { waterLevel: 0 }, "trapY");
+        const hitTrap = 1.5 - cast(openDry, [0, 1.5, bowlZc], [0, -1, 0]);
+        expect(hitTrap).toBeCloseTo(trapY, 2);
+        expect(hitTrap).toBeLessThan(waterY);
+    });
+
+    it("raising the seat automatically lifts the lid to clear it", () => {
+        const rimH = num("household.toilet", {}, "rimHeight");
+        const raised = build("household.toilet", { seatOpen: 1, lidOpen: 0 }).mesh;
+        const seatB = regionBounds(raised, "seat")!;
+        expect(seatB.max[1]).toBeGreaterThan(rimH + 0.25);
+    });
+});
+
+describe("Mesha bathroom sink", () => {
+    it("rests cleanly on y = 0 across all styles and presets", () => {
+        const d = def("household.sink");
+        for (const preset of d.presets ?? []) {
+            const e = build("household.sink", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+    });
+
+    it("has a hollow basin with real countertop cutout in vanity mode", () => {
+        const values = { style: "vanity", waterLevel: 0, faucetOpen: 0 };
+        const rimY = num("household.sink", values, "rimY");
+        const drainY = num("household.sink", values, "drainY");
+        const basinZc = num("household.sink", values, "basinZc");
+        const mesh = flatten(build("household.sink", values).mesh);
+
+        // Raycasting down into the center of the basin hits the drain/bottom well below rimY.
+        const hitY = 1.5 - cast(mesh, [0, 1.5, basinZc], [0, -1, 0]);
+        expect(hitY).toBeGreaterThanOrEqual(drainY - 0.005);
+        expect(hitY).toBeLessThan(rimY - 0.08);
+    });
+
+    it("vanity doors swing clear to reveal the interior and P-trap", () => {
+        const values = { style: "vanity", width: 0.8, doorsOpen: 0 };
+        const shut = flatten(build("household.sink", values).mesh);
+        const open = flatten(build("household.sink", { ...values, doorsOpen: 1 }).mesh);
+        const midY = num("household.sink", values, "cabFootH + cabH / 2");
+        const doorZ = num("household.sink", values, "doorZ");
+        const backZ = num("household.sink", values, "backZ");
+
+        // Closed doors block a front ray at doorZ.
+        expect(3 - cast(shut, [0.15, midY, 3], [0, 0, -1])).toBeCloseTo(doorZ + 0.01, 1);
+        // Open doors clear the front so the ray reaches inside to the back/plumbing.
+        expect(3 - cast(open, [0.15, midY, 3], [0, 0, -1])).toBeLessThan(backZ + 0.15);
+    });
+});
+
+describe("Mesha bathtub", () => {
+    it("rests cleanly on y = 0 across all styles and presets", () => {
+        const d = def("household.bathtub");
+        for (const preset of d.presets ?? []) {
+            const e = build("household.bathtub", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+    });
+
+    it("has a genuinely hollow basin across freestanding, clawfoot, and alcove styles", () => {
+        for (const style of ["freestanding", "clawfoot", "alcove"]) {
+            const values = { style, waterLevel: 0, bathTray: false, faucetOpen: 0 };
+            const H = num("household.bathtub", values, "H");
+            const floorY = num("household.bathtub", values, "floorY");
+            const mesh = flatten(build("household.bathtub", values).mesh);
+
+            // Raycasting down into the center of the tub hits the basin floor well below rim height H.
+            const hitY = 1.5 - cast(mesh, [0, 1.5, 0], [0, -1, 0]);
+            expect(hitY, style).toBeCloseTo(floorY, 2);
+            expect(hitY, style).toBeLessThan(H - 0.20);
+        }
+    });
+
+    it("bathwater fills above the basin floor and bath caddy spans across the rim", () => {
+        const wet = flatten(build("household.bathtub", { waterLevel: 0.6, bathTray: false }).mesh);
+        const waterY = num("household.bathtub", { waterLevel: 0.6 }, "waterY");
+        const floorY = num("household.bathtub", { waterLevel: 0.6 }, "floorY");
+        const hitWater = 1.5 - cast(wet, [0, 1.5, 0], [0, -1, 0]);
+        expect(hitWater).toBeCloseTo(waterY, 2);
+        expect(hitWater).toBeGreaterThan(floorY + 0.05);
+
+        const withTray = build("household.bathtub", { bathTray: true }).mesh;
+        const trayB = regionBounds(withTray, "tray")!;
+        const H = num("household.bathtub", { bathTray: true }, "H");
+        expect(trayB.min[1]).toBeLessThan(H);
+        expect(trayB.max[1]).toBeGreaterThan(H);
+    });
+});
