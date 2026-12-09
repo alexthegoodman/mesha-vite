@@ -81,7 +81,7 @@ Hammers, wrenches, drills, saws, toolboxes.
 
 Office
 
-Pens, staplers, notebooks, keyboards, desk organizers.
+Pens, staplers, notebooks, keyboards, desk organizers. (complete)
 
 Outdoor
 
