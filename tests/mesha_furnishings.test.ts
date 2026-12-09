@@ -649,3 +649,63 @@ describe("Mesha highway section", () => {
         expect(sheared.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
     });
 });
+
+describe("Mesha desktop computer", () => {
+    it("rests cleanly on y = 0 across all presets and styles", () => {
+        const pcDef = def("household.desktop_computer");
+        for (const preset of pcDef.presets ?? []) {
+            const e = build("household.desktop_computer", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+    });
+
+    it("has a real recessed monitor screen behind glass and a windowed tower showing interior hardware", () => {
+        const modern = build("household.desktop_computer", { style: "modern", screenTilt: 0, towerLayout: "right", sideWindow: true });
+        const monYc = num("household.desktop_computer", { style: "modern", screenTilt: 0 }, "monYc");
+        const screenZ = 2 - cast(flatten(modern.mesh, ["glow"]), [0, monYc, 2], [0, 0, -1]);
+        const bezelZ = 2 - cast(flatten(modern.mesh, ["bezel"]), [0, monYc + 0.175, 2], [0, 0, -1]);
+        expect(screenZ).toBeLessThan(bezelZ);
+
+        // Ray from the monitor side (-X) into the tower window should hit glass, then interior hardware (GPU/CPU/motherboard), not body.
+        const towerX = num("household.desktop_computer", { style: "modern", towerLayout: "right" }, "towerX");
+        const tBodyYc = num("household.desktop_computer", { style: "modern", towerLayout: "right" }, "tBodyYc");
+        const glassHit = -2 + cast(flatten(modern.mesh, ["glass"]), [-2, tBodyYc, -0.05], [1, 0, 0]);
+        const hwHit = -2 + cast(flatten(modern.mesh, ["accent", "dark", "glow"]), [-2, tBodyYc, -0.05], [1, 0, 0]);
+        expect(glassHit).toBeLessThan(towerX);
+        expect(hwHit).toBeGreaterThan(glassHit);
+    });
+
+    it("supports left/right tower placement and all-in-one mode without a tower", () => {
+        const left = build("household.desktop_computer", { style: "modern", towerLayout: "left" });
+        const right = build("household.desktop_computer", { style: "modern", towerLayout: "right" });
+        const aio = build("household.desktop_computer", { style: "allInOne" });
+        expect(left.stats.bounds!.min[0]).toBeLessThan(aio.stats.bounds!.min[0] - 0.1);
+        expect(right.stats.bounds!.max[0]).toBeGreaterThan(aio.stats.bounds!.max[0] + 0.1);
+    });
+});
+
+describe("Mesha laptop", () => {
+    it("rests cleanly on y = 0 across all presets", () => {
+        const lapDef = def("household.laptop");
+        for (const preset of lapDef.presets ?? []) {
+            const e = build("household.laptop", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.01);
+        }
+    });
+
+    it("articulates the lid from closed (0°) to open (90°) and recesses the screen behind glass", () => {
+        const closed = build("household.laptop", { openAngle: 0 });
+        const open = build("household.laptop", { openAngle: 90 });
+        expect(closed.stats.bounds!.max[1]).toBeLessThan(0.04);
+        expect(open.stats.bounds!.max[1]).toBeGreaterThan(0.20);
+
+        const scrY = num("household.laptop", { openAngle: 90 }, "hingeY + scrYc");
+        const screenZ = 1 - cast(flatten(open.mesh, ["glow"]), [0, scrY, 1], [0, 0, -1]);
+        const glassZ = 1 - cast(flatten(open.mesh, ["glass"]), [0, scrY, 1], [0, 0, -1]);
+        expect(screenZ).toBeLessThan(glassZ);
+    });
+});
