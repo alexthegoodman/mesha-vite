@@ -1261,8 +1261,8 @@ function setupUI(): void {
     const sceneH = Math.max(180, Math.min(300, Math.round((availLeft - leftGap) * 0.34)));
     const libraryY = 80 + sceneH + leftGap;
     const libraryH = Math.max(180, availLeft - sceneH - leftGap);
-    sceneWindow = createMeshaWindow({ title: "Scene", width: 300, height: sceneH, x: 16, y: 80, glass: true, onRender: renderSceneOutliner });
-    libraryWindow = createMeshaWindow({ title: "Library", width: 300, height: libraryH, x: 16, y: libraryY, glass: true, onRender: renderLibrary });
+    sceneWindow = createMeshaWindow({ title: "Scene", width: 340, height: sceneH, x: 16, y: 80, glass: true, onRender: renderSceneOutliner });
+    libraryWindow = createMeshaWindow({ title: "Library", width: 340, height: libraryH, x: 16, y: libraryY, glass: true, onRender: renderLibrary });
     for (const cm of studioProject.customMaterials) upsertMaterial(cm);
     studioSidebar = new StudioSidebar(studioProject, {
         hasSelectedObject: () => Boolean(selected() || sceneDefOf()),

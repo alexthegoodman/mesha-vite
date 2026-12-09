@@ -40,15 +40,16 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@phosphor-icons/web": "^2.1.2",
     "@types/node": "^26.6.6",
     "@webgpu/types": "^0.1.74",
     "gl-matrix": "^3.4.4",
     "hyperfield": "^0.2.0",
     "konva": "^10.13.0",
+    "three": "^0.187.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
-    "webgpu": "^0.6.2",
-    "three": "^0.187.0"
+    "webgpu": "^0.6.2"
   }
 }

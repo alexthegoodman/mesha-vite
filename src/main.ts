@@ -1,3 +1,4 @@
+import "@phosphor-icons/web/regular/style.css";
 import "./style.css";
 import { WebGPUHost } from "./shim/webgpu";
 import { UIShim } from "./shim/ui";

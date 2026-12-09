@@ -2,40 +2,11 @@ type RGBA = [number, number, number, number];
 
 const ICON_MARK_RE = /\uE000([a-z0-9-]+)\uE001/g;
 
-const ICON_PATHS: Record<string, string> = {
-    "shapes": '<polygon points="8,1.5 14,12.5 2,12.5"/><circle cx="11.5" cy="5.5" r="3"/>',
-    "arrow-counter-clockwise": '<path d="M3 8a5 5 0 1 0 1.5-3.5L3 6"/><polyline points="3 2.5 3 6 6.5 6"/>',
-    "arrow-clockwise": '<path d="M13 8a5 5 0 1 1-1.5-3.5L13 6"/><polyline points="13 2.5 13 6 9.5 6"/>',
-    "arrows-out-cardinal": '<path d="M8 1.5v13M1.5 8h13M6 3.5 8 1.5l2 2M6 12.5 8 14.5l2-2M3.5 6 1.5 8l2 2M12.5 6l2 2-2 2"/>',
-    "export": '<path d="M8 10V2M5 5l3-3 3 3M2.5 10.5v3h11v-3"/>',
-    "magnifying-glass": '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>',
-    "copy": '<rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
-    "trash": '<path d="M2.5 4.5h11M6 4.5V2.8h4v1.7M4.2 4.5l.6 8.8h6.4l.6-8.8"/>',
-    "lock-simple": '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
-    "lock-simple-open": '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-.9"/>',
-    "dice-five": '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><circle cx="5.5" cy="5.5" r=".8" fill="currentColor"/><circle cx="10.5" cy="5.5" r=".8" fill="currentColor"/><circle cx="8" cy="8" r=".8" fill="currentColor"/><circle cx="5.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="10.5" cy="10.5" r=".8" fill="currentColor"/>',
-    "sparkle": '<path d="M8 1.5 9.6 6.4 14.5 8 9.6 9.6 8 14.5 6.4 9.6 1.5 8 6.4 6.4Z"/>',
-    "map-trifold": '<polygon points="1.5,3.5 5.8,2 10.2,3.5 14.5,2 14.5,12.5 10.2,14 5.8,12.5 1.5,14"/><path d="M5.8 2v10.5M10.2 3.5V14"/>',
-    "cube": '<path d="m8 1.5 5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7Z"/><path d="M2.5 4.7 8 8l5.5-3.3M8 8v6.5"/>',
-    "person": '<circle cx="8" cy="4.5" r="2.2"/><path d="M3.5 14a4.5 4.5 0 0 1 9 0"/>',
-    "armchair": '<path d="M4 8V4.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V8M2.5 8.5a1.5 1.5 0 0 1 3 0V11h5V8.5a1.5 1.5 0 0 1 3 0V13h-11Z"/>',
-    "chair": '<path d="M5 2.5h6v5.5H5zM4 8h8v2H4zM5 10v4M11 10v4"/>',
-    "table": '<path d="M2 5.5h12v2H2zM3.5 7.5v6M12.5 7.5v6"/>',
-    "wine": '<path d="M5 2h6l-.8 4.2a2.2 2.2 0 0 1-4.4 0ZM8 8.4V13.5M5.5 13.5h5"/>',
-    "gear-six": '<circle cx="8" cy="8" r="2.3"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1"/>',
-    "mountains": '<path d="m1.5 13 4.5-7.5 3 4.8 2-2.8L14.5 13Z"/>',
-    "house": '<path d="M2 7.5 8 2.5l6 5v6H9.8V9.8H6.2v3.7H2Z"/>',
-    "tram": '<rect x="4" y="3" width="8" height="8.5" rx="1.5"/><path d="M4 7.5h8M5.5 11.5 4 14M10.5 11.5 12 14"/>',
-    "lightning": '<polygon points="9,1.5 3.5,9 7.8,9 7,14.5 12.5,7 8.2,7"/>',
-    "traffic-sign": '<polygon points="8,1.5 14.5,8 8,14.5 1.5,8"/>',
-};
-
-function iconSvg(name: string): SVGSVGElement {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("class", "mesha-ico");
-    svg.innerHTML = ICON_PATHS[name] ?? ICON_PATHS["cube"];
-    return svg;
+function iconEl(name: string): HTMLElement {
+    const ico = document.createElement("i");
+    ico.className = `ph ph-${name} mesha-ico`;
+    ico.setAttribute("aria-hidden", "true");
+    return ico;
 }
 
 function setContentWithIcons(el: HTMLElement, text: string): void {
@@ -47,7 +18,7 @@ function setContentWithIcons(el: HTMLElement, text: string): void {
     let m: RegExpExecArray | null;
     while ((m = ICON_MARK_RE.exec(text)) !== null) {
         if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-        el.appendChild(iconSvg(m[1]));
+        el.appendChild(iconEl(m[1]));
         last = m.index + m[0].length;
     }
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
@@ -490,7 +461,7 @@ export class UIShim {
                     const b = document.createElement("button");
                     b.type = "button";
                     b.className = "m-seg-btn";
-                    b.textContent = o;
+                    setContentWithIcons(b, o);
                     b.onclick = () => opts.onChange?.(i);
                     wrap.appendChild(b);
                 });
