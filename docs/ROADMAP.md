@@ -89,4 +89,6 @@ Tents, sleeping bags, lanterns, backpacks, coolers.
 
 Urban props
 
-Mailboxes, parking meters, hydrants, trash bins, benches.
+Mailboxes, parking meters.
+
+hydrants, trash bins, benches. (complete)

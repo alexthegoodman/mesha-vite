@@ -589,3 +589,63 @@ describe("Mesha street bench", () => {
         expect(withCenter.stats.bounds!.max[1]).toBeGreaterThan(withoutCenter.stats.bounds!.max[1] + 0.1);
     });
 });
+
+describe("Mesha highway section", () => {
+    it("rests cleanly on y = 0 across all presets and creative highway types", () => {
+        const hwDef = def("street.highway_section");
+        for (const preset of hwDef.presets ?? []) {
+            const e = build("street.highway_section", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.05);
+        }
+        const grade = build("street.highway_section", { kind: "grade", lights: "none", overheadGantry: false });
+        const cable = build("street.highway_section", { kind: "cable", elevation: 9, pylonHeight: 16 });
+        const neon = build("street.highway_section", { kind: "neon", curveAngle: 20 });
+        expect(grade.stats.bounds!.max[1]).toBeLessThan(2);
+        expect(cable.stats.bounds!.max[1]).toBeGreaterThan(22);
+        expect(neon.mesh.parts.some(p => p.region === "glow")).toBe(true);
+
+        // Pier columns must sit between the footing (y = 0.45) and pier cap without poking through the road surface.
+        const bareViaduct = build("street.highway_section", {
+            kind: "elevated", elevation: 6.5, lights: "none", overheadGantry: false, barrierStyle: "none", divided: false, damage: 0, markings: false,
+        });
+        expect(bareViaduct.stats.bounds!.max[1]).toBeCloseTo(6.58, 2);
+
+        // Light poles must sit on surfY (6.58 m) and top out at 6.58 + 7.2 = 13.78 m, not float above the arms.
+        const litViaduct = build("street.highway_section", {
+            kind: "elevated", elevation: 6.5, lights: "median", overheadGantry: false, damage: 0,
+        });
+        expect(litViaduct.stats.bounds!.max[1]).toBeCloseTo(6.58 + 7.2, 2);
+    });
+
+    it("supports partial and broken states with exposed rebar and a real mid-span gap", () => {
+        const midgap = build("street.highway_section", {
+            kind: "elevated",
+            length: 26,
+            broken: "midgap",
+            collapseTilt: 0,
+            exposedRebar: true,
+            rubble: false,
+            overheadGantry: false,
+            lights: "none",
+        });
+        expect(midgap.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(midgap.mesh.parts.some(p => p.region === "rebar")).toBe(true);
+        // Raycast straight down through the collapsed center gap should miss the deck entirely.
+        const tris = flatten(midgap.mesh);
+        const downHit = cast(tris, [0, 20, 0], [0, -1, 0]);
+        expect(downHit).toBe(Infinity);
+
+        // Broken end with collapse slump and rubble still stays above y = 0.
+        const sheared = build("street.highway_section", {
+            kind: "elevated",
+            broken: "end",
+            elevation: 4,
+            collapseTilt: 30,
+            exposedRebar: true,
+            rubble: true,
+        });
+        expect(sheared.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+    });
+});
