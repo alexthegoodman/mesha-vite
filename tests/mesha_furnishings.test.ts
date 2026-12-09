@@ -439,3 +439,63 @@ describe("Mesha traffic light", () => {
         expect(mast).toBeGreaterThan(post);
     });
 });
+
+describe("Mesha forklift", () => {
+    it("rests cleanly on y = 0 across all presets and cab styles", () => {
+        const def = lookupObject("transport.forklift")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("transport.forklift", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.02);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(1000);
+        }
+        const openCab = build("transport.forklift", { cabStyle: "open" });
+        const ropsCab = build("transport.forklift", { cabStyle: "rops" });
+        const glassCab = build("transport.forklift", { cabStyle: "cab" });
+        expect(openCab.mesh.parts.some(p => p.region === "glass")).toBe(false);
+        expect(ropsCab.mesh.parts.some(p => p.region === "glass")).toBe(false);
+        expect(glassCab.mesh.parts.some(p => p.region === "glass")).toBe(true);
+    });
+    it("telescopes the mast when raising forks and keeps ground clearance when tilting forward", () => {
+        const low = build("transport.forklift", { forkHeight: 0.15, mastTilt: 0 });
+        const high = build("transport.forklift", { forkHeight: 2.5, mastTilt: 0 });
+        expect(high.stats.bounds!.max[1]).toBeGreaterThan(low.stats.bounds!.max[1] + 0.8);
+
+        const tiltedFwd = build("transport.forklift", { forkHeight: 0.04, mastTilt: -8 });
+        expect(tiltedFwd.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+
+        const cushion = build("transport.forklift", { tireType: "cushion", steerAngle: -20 });
+        const pneumatic = build("transport.forklift", { tireType: "pneumatic", steerAngle: 20 });
+        expect(pneumatic.stats.triangles).toBeGreaterThan(cushion.stats.triangles);
+        expect(cushion.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+    });
+});
+
+describe("Mesha excavator", () => {
+    it("rests cleanly on y = 0 across all presets and toggles dozer blade & lights", () => {
+        const def = lookupObject("transport.excavator")!;
+        for (const preset of def.presets ?? []) {
+            const e = build("transport.excavator", preset.values);
+            expect(e.violations, preset.name).toEqual([]);
+            expect(e.stats.bounds!.min[1], preset.name).toBeGreaterThanOrEqual(-1e-4);
+            expect(e.stats.bounds!.min[1], preset.name).toBeLessThan(0.02);
+            expect(e.stats.triangles, preset.name).toBeGreaterThan(1500);
+        }
+        const withBlade = build("transport.excavator", { dozerBlade: true, lights: true });
+        const noBlade = build("transport.excavator", { dozerBlade: false, lights: false });
+        expect(withBlade.stats.triangles).toBeGreaterThan(noBlade.stats.triangles);
+        expect(withBlade.mesh.parts.some(p => p.region === "beacon")).toBe(true);
+        expect(noBlade.mesh.parts.some(p => p.region === "beacon")).toBe(false);
+    });
+    it("articulates house swing, boom angle, stick angle, and bucket curl while staying above y = 0", () => {
+        const low = build("transport.excavator", { boomAngle: 26, stickAngle: -10, bucketAngle: 0, swingAngle: 0 });
+        const high = build("transport.excavator", { boomAngle: 64, stickAngle: 35, bucketAngle: -45, swingAngle: 0 });
+        expect(high.stats.bounds!.max[1]).toBeGreaterThan(low.stats.bounds!.max[1] + 0.6);
+        expect(low.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+
+        const swung = build("transport.excavator", { swingAngle: 90, boomAngle: 38, stickAngle: -18 });
+        expect(swung.stats.bounds!.max[0]).toBeGreaterThan(low.stats.bounds!.max[0] + 1.0);
+        expect(swung.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+    });
+});

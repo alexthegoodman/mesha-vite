@@ -42,8 +42,8 @@ D. Everyday household objects
 
 E. Industrial and construction
 
-- transport.excavator
-- transport.forklift
+- transport.excavator (complete)
+- transport.forklift (complete)
 - transport.concrete_mixer
 - mechanical.conveyor
 - mechanical.crane
