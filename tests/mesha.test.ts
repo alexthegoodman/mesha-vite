@@ -1024,3 +1024,53 @@ describe("Mesha foliage", () => {
         }
     });
 });
+
+describe("Sailboat (transport.sailboat)", () => {
+    const evalBoat = (params: Record<string, number | string | boolean> = {}) => {
+        const def = lookupObject("transport.sailboat")!;
+        return evaluateObject(def, params, lookupObject);
+    };
+
+    it("rests its keel cleanly on y = 0 across all keel styles", () => {
+        for (const keelStyle of ["fin", "full", "shoal"]) {
+            const e = evalBoat({ keelStyle });
+            const b = e.stats.bounds!;
+            expect(b.min[1], keelStyle).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], keelStyle).toBeLessThanOrEqual(0.02);
+            expect(b.max[2], keelStyle).toBeGreaterThan(3.5);
+            expect(b.min[2], keelStyle).toBeLessThan(-3.5);
+        }
+    });
+
+    it("has a real recessed cockpit well verified by downward raycast", () => {
+        const e = evalBoat({ style: "cruiser", showSails: false, boomAngle: 45 });
+        // Cockpit center is at x = 0, z around -length * 0.30; cast a ray down from y = 3
+        // Offset x slightly (+0.18) to avoid the helm pedestal/wheel on X = 0
+        const zCockpit = -Number(e.params.length) * 0.27;
+        const deckTopY = Number(e.params.keelDepth) + Number(e.params.freeboard) + 0.032;
+        const hitDist = rayHit(e.mesh, [0.18, 3.0, zCockpit], [0, -1, 0]);
+        const hitY = 3.0 - hitDist;
+        // Must pass below deckTopY into the recessed cockpit sole
+        expect(hitY).toBeLessThan(deckTopY - 0.25);
+        expect(hitY).toBeGreaterThan(Number(e.params.keelDepth));
+    });
+
+    it("articulates boom & sails, toggles sails, helm, and cabin cleanly", () => {
+        const port = evalBoat({ boomAngle: 45, windBillow: 0.4 });
+        const stbd = evalBoat({ boomAngle: -45, windBillow: 0.4 });
+        const sailBounds = (m: Mesh) => bounds({ parts: m.parts.filter(p => p.region === "sail") })!;
+        expect(sailBounds(port.mesh).min[0]).toBeLessThan(-1.0);
+        expect(sailBounds(stbd.mesh).max[0]).toBeGreaterThan(1.0);
+
+        const bare = evalBoat({ showSails: false });
+        expect(bare.mesh.parts.filter(p => p.region === "sail")).toHaveLength(0);
+
+        const tiller = evalBoat({ helmStyle: "tiller", hasCabin: false });
+        expect(tiller.violations).toHaveLength(0);
+        const withCabin = evalBoat({ hasCabin: true });
+        expect(tiller.mesh.parts.filter(p => p.region === "glass").length)
+            .toBeLessThan(withCabin.mesh.parts.filter(p => p.region === "glass").length);
+        expect(tiller.mesh.parts.filter(p => p.region === "cabin").length)
+            .toBeLessThan(withCabin.mesh.parts.filter(p => p.region === "cabin").length);
+    });
+});
