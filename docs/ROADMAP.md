@@ -36,9 +36,9 @@ D. Everyday household objects
 - household.dishwasher
 - household.microwave
 - household.vacuum
-- household.toilet
-- household.sink
-- household.bathtub
+- household.toilet (complete)
+- household.sink (complete)
+- household.bathtub (complete)
 
 E. Industrial and construction
 
