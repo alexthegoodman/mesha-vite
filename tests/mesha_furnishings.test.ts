@@ -709,3 +709,38 @@ describe("Mesha laptop", () => {
         expect(screenZ).toBeLessThan(glassZ);
     });
 });
+
+describe("Mesha office props (pen, stapler, notebook, keyboard, desk organizer)", () => {
+    it("all 5 office props rest cleanly on y = 0 across all presets", () => {
+        for (const id of ["household.pen", "household.stapler", "household.notebook", "household.keyboard", "household.desk_organizer"]) {
+            const d = def(id);
+            for (const preset of d.presets ?? []) {
+                const e = build(id, preset.values);
+                expect(e.violations, `${id} ${preset.name}`).toEqual([]);
+                expect(e.stats.bounds!.min[1], `${id} ${preset.name}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(e.stats.bounds!.min[1], `${id} ${preset.name}`).toBeLessThan(0.01);
+            }
+        }
+    });
+
+    it("stapler upper arm pivots open about the rear hinge and notebook opens symmetrically", () => {
+        const shut = build("household.stapler", { openAngle: 0 }).stats.bounds!;
+        const lifted = build("household.stapler", { openAngle: 35 }).stats.bounds!;
+        expect(lifted.max[1]).toBeGreaterThan(shut.max[1] + 0.04);
+
+        const openBook = build("household.notebook", { pose: "open" }).stats.bounds!;
+        expect(openBook.max[0] + openBook.min[0]).toBeCloseTo(0, 2);
+    });
+
+    it("desk organizer has a real hollow pen cup and sliding drawer", () => {
+        const empty = build("household.desk_organizer", { stocked: false, drawerOpen: 0 });
+        const cupX = num("household.desk_organizer", {}, "cupX");
+        const floorY = num("household.desk_organizer", {}, "floorY");
+        const cupTopHit = 1 - cast(flatten(empty.mesh), [cupX, 1, 0], [0, -1, 0]);
+        expect(cupTopHit).toBeCloseTo(floorY, 2);
+
+        const shutD = build("household.desk_organizer", { drawerOpen: 0 }).stats.bounds!.max[2];
+        const openD = build("household.desk_organizer", { drawerOpen: 1 }).stats.bounds!.max[2];
+        expect(openD).toBeGreaterThan(shutD + 0.05);
+    });
+});
