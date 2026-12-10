@@ -12,6 +12,7 @@ dist
 dist-cli
 dist-ssr
 models
+public/models
 *.local
 
 # Editor directories and files

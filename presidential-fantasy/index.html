@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Presidential Fantasy — The White House</title>
+  </head>
+  <body>
+    <canvas id="renderCanvas"></canvas>
+
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="interactPrompt" class="hidden" aria-hidden="true"></div>
+
+    <div id="hud">
+      <div class="hud-top">
+        <div class="hud-brand">
+          <span class="seal-dot"></span>
+          <div>
+            <div class="hud-title">PRESIDENTIAL FANTASY</div>
+            <div id="locationLabel" class="hud-location">Oval Office — West Wing (Seated)</div>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="standToggleBtn" type="button" title="Stand up / Sit at desk (F)">Stand Up [F]</button>
+          <button id="notebookToggleBtn" type="button" title="Open Contact Notebook (N)">Notebook [N]</button>
+          <button id="phoneToggleBtn" type="button" title="Open White House Phone (P)">Phone [P]</button>
+          <button id="mapMonitorToggleBtn" type="button" title="Open Global Situation Map (G)">World Map [G]</button>
+          <button id="mapToggleBtn" type="button" title="Rooms & Teleport (M)">Rooms [M]</button>
+        </div>
+      </div>
+
+      <div id="loadingBar" class="hud-loading">
+        <div class="loading-row">
+          <span id="loadingText">Loading White House…</span>
+          <span id="loadingPct">0%</span>
+        </div>
+        <div class="loading-track"><div id="loadingFill"></div></div>
+      </div>
+
+      <div class="hud-controls">
+        <span><kbd>Click</kbd> Look</span>
+        <span><kbd>E</kbd> Interact</span>
+        <span><kbd>N</kbd> Notebook</span>
+        <span><kbd>P</kbd> Phone</span>
+        <span><kbd>G</kbd> World Map</span>
+        <span><kbd>F</kbd> Sit/Stand</span>
+        <span><kbd>WASD</kbd> Walk</span>
+        <span><kbd>M</kbd> Rooms</span>
+      </div>
+    </div>
+
+    <div id="pointerOverlay">
+      <div class="overlay-card">
+        <div class="overlay-eyebrow">EXECUTIVE RESIDENCE &amp; WEST WING</div>
+        <h1>Presidential Fantasy</h1>
+        <p>First-person White House exploration. Click below to take your place behind the Resolute Desk.</p>
+        <button id="enterBtn" type="button">Enter the Oval Office</button>
+        <div class="overlay-hint">Press <kbd>ESC</kbd> anytime to release cursor</div>
+      </div>
+    </div>
+
+    <div id="roomMenu" class="hidden" aria-hidden="true">
+      <div class="room-menu-card">
+        <div class="room-menu-header">
+          <h2>White House Directory</h2>
+          <button id="closeRoomMenuBtn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="roomList" class="room-list"></div>
+      </div>
+    </div>
+
+    <div id="notebookModal" class="hidden" aria-hidden="true">
+      <div class="notebook-card">
+        <div class="notebook-header">
+          <div>
+            <div class="notebook-eyebrow">THE WHITE HOUSE — PRESIDENTIAL DIRECTORY</div>
+            <h2>Executive Contact Notebook</h2>
+          </div>
+          <button id="closeNotebookBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+        </div>
+        <div class="notebook-toolbar">
+          <input id="notebookSearch" type="search" placeholder="Search name, title, or department…" />
+        </div>
+        <div id="notebookList" class="notebook-list"></div>
+      </div>
+    </div>
+
+    <div id="phoneModal" class="hidden" aria-hidden="true">
+      <div class="phone-card">
+        <div class="phone-header">
+          <div>
+            <div class="phone-eyebrow">WHITE HOUSE COMMUNICATIONS AGENCY</div>
+            <h2>Secure Executive Line</h2>
+          </div>
+          <button id="closePhoneBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="phoneBody" class="phone-body"></div>
+      </div>
+    </div>
+
+    <div id="worldMapModal" class="hidden" aria-hidden="true">
+      <div class="world-map-card">
+        <div class="world-map-header">
+          <div>
+            <div class="phone-eyebrow">SATELLITE &amp; DIPLOMATIC TELEMETRY</div>
+            <h2>Global Situation Map</h2>
+          </div>
+          <div class="world-map-controls">
+            <span id="worldMapCoords" class="world-map-coords">Lat 22.00°, Lon 10.00° · Zoom 2.4</span>
+            <button id="worldMapZoomIn" type="button" title="Zoom In">+</button>
+            <button id="worldMapZoomOut" type="button" title="Zoom Out">−</button>
+            <button id="worldMapReset" type="button">Reset Globe</button>
+            <button id="closeWorldMapBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="world-map-body">
+          <canvas id="worldMapCanvas"></canvas>
+          <aside class="world-map-sidebar">
+            <div id="worldMapSelected" class="world-map-selected"></div>
+            <div class="world-map-sidebar-title">GLOBAL HEADLINES</div>
+            <div id="worldMapHeadlines" class="world-map-headlines"></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/games/presidential-fantasy/main.ts"></script>
+  </body>
+</html>

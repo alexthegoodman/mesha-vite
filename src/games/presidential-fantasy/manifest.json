@@ -1,0 +1,117 @@
+{
+  "outDir": "./public/models/presidential-fantasy",
+  "pbr": true,
+  "noHeight": true,
+  "skipInvalid": true,
+  "jobs": [
+    {
+      "id": "architecture.oval_office",
+      "name": "oval_office.glb",
+      "params": {
+        "openDoors": 0,
+        "roofVisible": true
+      }
+    },
+    {
+      "id": "furniture.resolute_desk",
+      "name": "resolute_desk.glb",
+      "preset": "Historic HMS Resolute Oak"
+    },
+    {
+      "id": "furniture.office_chair",
+      "name": "office_chair.glb"
+    },
+    {
+      "id": "furniture.sofa",
+      "name": "sofa_oval.glb",
+      "params": {
+        "fabricFinish": "fabric.oatmeal"
+      }
+    },
+    {
+      "id": "furniture.chair",
+      "name": "chair_formal.glb"
+    },
+    {
+      "id": "furniture.table",
+      "name": "coffee_table.glb",
+      "params": {
+        "width": 1.35,
+        "depth": 0.75,
+        "height": 0.45
+      }
+    },
+    {
+      "id": "furniture.table",
+      "name": "side_table.glb",
+      "params": {
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 0.64
+      }
+    },
+    {
+      "id": "furniture.shelving",
+      "name": "bookcase.glb"
+    },
+    {
+      "id": "household.table_lamp",
+      "name": "table_lamp.glb"
+    },
+    {
+      "id": "household.potted_plant",
+      "name": "potted_plant.glb"
+    },
+    {
+      "id": "household.book",
+      "name": "book.glb"
+    },
+    {
+      "id": "household.mug",
+      "name": "mug.glb"
+    },
+    {
+      "id": "household.notebook",
+      "name": "notebook.glb"
+    },
+    {
+      "id": "household.pen",
+      "name": "pen.glb"
+    },
+    {
+      "id": "household.painting",
+      "name": "painting_portrait.glb",
+      "preset": "Presidential Portrait"
+    },
+    {
+      "id": "household.painting",
+      "name": "painting_arched.glb",
+      "preset": "Arched State Portrait"
+    },
+    {
+      "id": "household.painting",
+      "name": "painting_landscape.glb",
+      "params": {
+        "width": 1.65,
+        "height": 1.15,
+        "style": "ornate",
+        "frameWidth": 0.11,
+        "crest": true,
+        "hasPlaque": true
+      }
+    },
+    {
+      "id": "nature.tree",
+      "name": "tree_oak.glb",
+      "preset": "English oak"
+    },
+    {
+      "id": "nature.shrub",
+      "name": "shrub.glb"
+    },
+    {
+      "id": "nature.flowers",
+      "name": "flowers.glb"
+    }
+  ]
+}
