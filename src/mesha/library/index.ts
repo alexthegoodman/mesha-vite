@@ -4,6 +4,7 @@
 import type { ObjectDef } from "../mesha_object";
 import leg from "./leg";
 import table from "./table";
+import resoluteDeskDef from "./resolute_desk";
 import bottle from "./bottle";
 import gear from "./gear";
 import bolt from "./bolt";
@@ -28,6 +29,8 @@ import domeBuilding from "./dome_building";
 import { windowDef, facadeDef } from "./architecture";
 import doorDef from "./door";
 import houseDef from "./house";
+import whiteHouseDef from "./white_house";
+import ovalOfficeDef from "./oval_office";
 import barnDef from "./barn";
 import grainSiloDef from "./grain_silo";
 import waterTowerDef from "./water_tower";
@@ -50,6 +53,7 @@ import grassDef from "./grass";
 import cropDef from "./crop";
 import flowersDef from "./flowers";
 import pottedPlantDef from "./potted_plant";
+import paintingDef from "./painting";
 import humanDef from "./human";
 import { handle, hinge } from "./hardware";
 import cabinet from "./cabinet";
@@ -92,7 +96,7 @@ import arcadeCabinet from "./arcade_cabinet";
 import phoneBooth from "./phone_booth";
 import generator from "./generator";
 
-export const LIBRARY: ObjectDef[] = [humanDef, combatArmor, wardenGarb, officeChair, table, cabinet, chair, sofa, bed, shelving, workbench, bottle, mug, dish, book, crate, tableLamp, coffeeMaker, desktopComputer, laptop, deskOrganizer, keyboard, notebook, pen, stapler, refrigerator, stove, toilet, sink, bathtub, pottedPlantDef, domeBuilding, rustDome, houseDef, barnDef, grainSiloDef, waterTowerDef, windmillDef, ruin, caveDwelling, riverShrine, habLodgeDef, wastelandDepotDef, arcaneEmporiumDef, cityBlockDef, streetCarDef, tractorDef, forkliftDef, excavatorDef, sailboatDef, wreckCar, gunship, container, streetlight, trafficLightDef, hydrant, trashBin, bench, utilityPole, barrel, barricade, highwaySection, vendingMachine, arcadeCabinet, phoneBooth, wastelandGround, windowDef, doorDef, facadeDef, fence, stair, gear, bolt, pipe, generator, coilRifleDef, meleeWeaponDef, treeDef, coniferDef, palmDef, fernDef, shrubDef, grassDef, cropDef, flowersDef, rock, crystalCluster, skywing, behemoth, leg, rockPiece, caster, handle, hinge];
+export const LIBRARY: ObjectDef[] = [humanDef, combatArmor, wardenGarb, officeChair, table, resoluteDeskDef, cabinet, chair, sofa, bed, shelving, workbench, bottle, mug, dish, book, crate, tableLamp, coffeeMaker, desktopComputer, laptop, deskOrganizer, keyboard, notebook, pen, stapler, refrigerator, stove, toilet, sink, bathtub, pottedPlantDef, paintingDef, domeBuilding, rustDome, houseDef, whiteHouseDef, ovalOfficeDef, barnDef, grainSiloDef, waterTowerDef, windmillDef, ruin, caveDwelling, riverShrine, habLodgeDef, wastelandDepotDef, arcaneEmporiumDef, cityBlockDef, streetCarDef, tractorDef, forkliftDef, excavatorDef, sailboatDef, wreckCar, gunship, container, streetlight, trafficLightDef, hydrant, trashBin, bench, utilityPole, barrel, barricade, highwaySection, vendingMachine, arcadeCabinet, phoneBooth, wastelandGround, windowDef, doorDef, facadeDef, fence, stair, gear, bolt, pipe, generator, coilRifleDef, meleeWeaponDef, treeDef, coniferDef, palmDef, fernDef, shrubDef, grassDef, cropDef, flowersDef, rock, crystalCluster, skywing, behemoth, leg, rockPiece, caster, handle, hinge];
 
 const BY_ID = new Map(LIBRARY.map(d => [d.id, d]));
 

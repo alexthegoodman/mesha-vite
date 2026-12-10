@@ -867,3 +867,131 @@ describe("Mesha bathtub", () => {
         expect(trayB.max[1]).toBeGreaterThan(H);
     });
 });
+
+describe("White House (architecture.white_house)", () => {
+    it("rests cleanly on y = 0 and has real entrance and interior openings", () => {
+        const res = build("architecture.white_house", { openDoors: 85 });
+        expect(res.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+
+        const y1 = num("architecture.white_house", {}, "y1");
+        const D2 = num("architecture.white_house", {}, "D2");
+        const walls = flatten(res.mesh, ["exterior", "interior"]);
+        // Ray inward through the open State Floor North entrance passes into the Entrance Hall.
+        const hitZ = (D2 + 1) - cast(walls, [0, y1 + 1.2, D2 + 1], [0, 0, -1]);
+        expect(hitZ).toBeLessThan(D2 - 1);
+
+        // Every South flank window and East side window on the State Floor is a real opening.
+        const porticoW = num("architecture.white_house", {}, "porticoW");
+        const flankPitch = num("architecture.white_house", {}, "flankPitch");
+        const shS = num("architecture.white_house", {}, "shS");
+        const whS = num("architecture.white_house", {}, "whS");
+        const winMidY = y1 + shS + whS * 0.5;
+        for (let i = 0; i < 4; i++) {
+            const wx = porticoW / 2 + 0.6 + (i + 0.5) * flankPitch;
+            const southHitZ = -(D2 + 1) + cast(walls, [wx, winMidY, -(D2 + 1)], [0, 0, 1]);
+            expect(southHitZ).toBeGreaterThan(-D2 + 1);
+        }
+        const W2 = num("architecture.white_house", {}, "W2");
+        const tw = num("architecture.white_house", {}, "tw");
+        const sidePitch = num("architecture.white_house", {}, "sidePitch");
+        for (let i = 0; i < 5; i++) {
+            const wz = -(D2 - tw - 0.6) + (i + 0.5) * sidePitch;
+            const eastHitX = (W2 + 1) - cast(walls, [W2 + 1, winMidY, wz], [-1, 0, 0]);
+            expect(eastHitX).toBeLessThan(W2 - 1);
+        }
+    });
+
+    it("opens the top floor with roofVisible: false and lower floors with cutaway", () => {
+        const y0 = num("architecture.white_house", {}, "y0");
+        const y1 = num("architecture.white_house", {}, "y1");
+        const y2 = num("architecture.white_house", {}, "y2");
+
+        const openTop = flatten(build("architecture.white_house", { roofVisible: false }).mesh);
+        const hitTop = 30 - cast(openTop, [0, 30, 0], [0, -1, 0]);
+        expect(hitTop).toBeCloseTo(y2, 1);
+
+        const openState = flatten(build("architecture.white_house", { roofVisible: false, cutaway: 1 }).mesh);
+        const hitState = 30 - cast(openState, [0, 30, 0], [0, -1, 0]);
+        expect(hitState).toBeCloseTo(y1, 1);
+
+        const openGround = flatten(build("architecture.white_house", { roofVisible: false, cutaway: 2 }).mesh);
+        const hitGround = 30 - cast(openGround, [0, 30, 0], [0, -1, 0]);
+        expect(hitGround).toBeCloseTo(y0, 1);
+    });
+});
+
+describe("Oval Office (architecture.oval_office)", () => {
+    it("rests cleanly on y = 0 and has real South window openings", () => {
+        const res = build("architecture.oval_office", {});
+        expect(res.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+
+        const y0 = num("architecture.oval_office", {}, "y0");
+        const rz = num("architecture.oval_office", {}, "rz");
+        const walls = flatten(res.mesh, ["exterior", "interior"]);
+        // Ray inward through the center South window (-Z) passes through the wall into the room.
+        const hitZ = -(rz + 1) + cast(walls, [0, y0 + 1.5, -(rz + 1)], [0, 0, 1]);
+        expect(hitZ).toBeGreaterThan(-rz + 1);
+    });
+
+    it("opens the elliptical interior floor when roofVisible is false", () => {
+        const y0 = num("architecture.oval_office", {}, "y0");
+        const open = flatten(build("architecture.oval_office", { roofVisible: false }).mesh);
+        const hitY = 12 - cast(open, [0, 12, 0], [0, -1, 0]);
+        expect(hitY).toBeCloseTo(y0, 1);
+    });
+});
+
+describe("Resolute Desk (furniture.resolute_desk)", () => {
+    it("rests cleanly on y = 0 and has a real hollow kneehole", () => {
+        const res = build("furniture.resolute_desk", { sealPanel: false });
+        expect(res.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+
+        const kneeH = num("furniture.resolute_desk", {}, "kneeH");
+        const mesh = flatten(res.mesh);
+        // Ray along +Z through the kneehole passes straight through when the modesty panel is off.
+        const hitZ = -2 + cast(mesh, [0, kneeH * 0.5, -2], [0, 0, 1]);
+        expect(hitZ).toBe(Infinity);
+    });
+
+    it("slides drawers out toward -Z and swings the Presidential Seal panel open", () => {
+        const closed = build("furniture.resolute_desk", { open: 0, panelOpen: 0 }).stats.bounds!;
+        const opened = build("furniture.resolute_desk", { open: 1, panelOpen: 60 }).stats.bounds!;
+        expect(opened.min[2]).toBeLessThan(closed.min[2] - 0.15);
+
+        const panelClosed = build("furniture.resolute_desk", { panelOpen: 0 });
+        const panelOpened = build("furniture.resolute_desk", { panelOpen: 75 });
+        const sealClosedZ = regionBounds(panelClosed.mesh, "sealGold")!.max[2];
+        const sealOpenedZ = regionBounds(panelOpened.mesh, "sealGold")!.max[2];
+        expect(sealOpenedZ).toBeGreaterThan(sealClosedZ + 0.15);
+    });
+});
+
+describe("Painting (household.painting)", () => {
+    it("rests cleanly on y = 0, mounts flush at z = 0, and recesses the canvas surface", () => {
+        for (const style of ["ornate", "bevelled", "shadowbox", "arch"] as const) {
+            const res = build("household.painting", { style });
+            expect(res.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(res.stats.bounds!.min[2], style).toBeGreaterThanOrEqual(-1e-4);
+
+            const height = num("household.painting", { style }, "height");
+            const fd = num("household.painting", { style }, "fd");
+            const artZ = num("household.painting", { style }, "artZ");
+            const mesh = flatten(res.mesh);
+            const hitZ = 1 - cast(mesh, [0, height * 0.5, 1], [0, 0, -1]);
+            expect(hitZ, style).toBeCloseTo(artZ, 2);
+            expect(hitZ, style).toBeLessThan(fd - 0.01);
+        }
+    });
+
+    it("toggles mat board, protective glass, and nameplate regions cleanly", () => {
+        const plain = build("household.painting", { hasMat: false, hasGlass: false, hasPlaque: false });
+        expect(regionBounds(plain.mesh, "mat")).toBeNull();
+        expect(regionBounds(plain.mesh, "glass")).toBeNull();
+        expect(regionBounds(plain.mesh, "plaque")).toBeNull();
+
+        const full = build("household.painting", { hasMat: true, hasGlass: true, hasPlaque: true });
+        expect(regionBounds(full.mesh, "mat")).not.toBeNull();
+        expect(regionBounds(full.mesh, "glass")).not.toBeNull();
+        expect(regionBounds(full.mesh, "plaque")).not.toBeNull();
+    });
+});
