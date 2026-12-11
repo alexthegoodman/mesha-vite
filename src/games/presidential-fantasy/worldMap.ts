@@ -1,3 +1,4 @@
+import type { CountryProfile } from "./countries";
 import { WORLD_HEADLINES, type WorldHeadline } from "./headlines";
 
 const MIN_ZOOM = 1.0;
@@ -99,6 +100,8 @@ const THERMAL_HUBS: Array<{ name: string; lat: number; lon: number; heat: number
 export interface WorldMapController {
     resize: () => void;
     focusOn: (lat: number, lon: number, zoom?: number) => void;
+    setHeadlines: (headlines: WorldHeadline[]) => void;
+    setCountries: (countries: CountryProfile[], onSelect?: (country: CountryProfile) => void) => void;
 }
 
 export function initWorldMap(
@@ -113,7 +116,11 @@ export function initWorldMap(
     let zoom = 1.35;
     let centerLat = 18;
     let centerLon = 5;
-    let selectedHeadline: WorldHeadline | null = WORLD_HEADLINES[0];
+    let activeHeadlines: WorldHeadline[] = [...WORLD_HEADLINES];
+    let selectedHeadline: WorldHeadline | null = activeHeadlines[0] ?? null;
+    let countries: CountryProfile[] = [];
+    let selectedCountryId: string | null = null;
+    let onCountrySelect: ((country: CountryProfile) => void) | undefined;
 
     const resize = () => {
         const rect = canvas.getBoundingClientRect();
@@ -238,7 +245,7 @@ export function initWorldMap(
             }
 
             // Thermal signatures + tactical pins for World Headlines
-            for (const hl of WORLD_HEADLINES) {
+            for (const hl of activeHeadlines) {
                 const [px, py] = project(hl.lon, hl.lat, w, h, pxPerDeg, lonWrap);
                 if (px < -80 || px > w + 80 || py < -80 || py > h + 80) continue;
 
@@ -263,6 +270,37 @@ export function initWorldMap(
                     ctx.font = `bold ${Math.round(11 * dpr)}px sans-serif`;
                     ctx.fillText(hl.region, px + 14 * dpr, py + 4 * dpr);
                 }
+            }
+
+            // Interactive Country Markers
+            for (const c of countries) {
+                const [cx, cy] = project(c.lon, c.lat, w, h, pxPerDeg, lonWrap);
+                if (cx < -60 || cx > w + 60 || cy < -60 || cy > h + 60) continue;
+
+                const isSel = selectedCountryId === c.id;
+                const color =
+                    c.status === "occupied"
+                        ? "#c084fc"
+                        : c.status === "contested"
+                          ? "#ef4444"
+                          : c.status === "allied"
+                            ? "#22c55e"
+                            : c.status === "sanctioned"
+                              ? "#f59e0b"
+                              : "#38bdf8";
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(cx, cy, (isSel ? 7 : 5) * dpr, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = isSel ? "#ffffff" : "rgba(15, 23, 42, 0.9)";
+                ctx.lineWidth = (isSel ? 2.2 : 1.2) * dpr;
+                ctx.stroke();
+
+                ctx.fillStyle = isSel ? "#ffffff" : "#e2e8f0";
+                ctx.font = `bold ${Math.round(10 * dpr)}px sans-serif`;
+                ctx.fillText(c.name.toUpperCase(), cx + 9 * dpr, cy + 3 * dpr);
             }
         }
     };
@@ -291,24 +329,40 @@ export function initWorldMap(
         `;
     };
 
-    // Populate headline quick-jump list
-    headlineListEl.innerHTML = "";
-    for (const hl of WORLD_HEADLINES) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "map-headline-btn";
-        btn.innerHTML = `
-            <div class="map-hl-meta">${hl.severity} · ${hl.region}</div>
-            <div class="map-hl-title">${hl.title}</div>
-        `;
-        btn.addEventListener("click", () => {
-            selectedHeadline = hl;
-            renderSelectedCard();
-            focusOn(hl.lat, hl.lon, 4.5);
-        });
-        headlineListEl.appendChild(btn);
-    }
-    renderSelectedCard();
+    const renderHeadlineList = () => {
+        headlineListEl.innerHTML = "";
+        for (const hl of activeHeadlines) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "map-headline-btn";
+            btn.innerHTML = `
+                <div class="map-hl-meta">${hl.severity} · ${hl.region}</div>
+                <div class="map-hl-title">${hl.title}</div>
+            `;
+            btn.addEventListener("click", () => {
+                selectedHeadline = hl;
+                renderSelectedCard();
+                focusOn(hl.lat, hl.lon, 4.5);
+            });
+            headlineListEl.appendChild(btn);
+        }
+        renderSelectedCard();
+    };
+
+    const setHeadlines = (next: WorldHeadline[]) => {
+        activeHeadlines = next.length > 0 ? [...next] : [...WORLD_HEADLINES];
+        selectedHeadline = activeHeadlines[0] ?? null;
+        renderHeadlineList();
+        render();
+    };
+
+    const setCountries = (next: CountryProfile[], onSelect?: (country: CountryProfile) => void) => {
+        countries = next;
+        if (onSelect) onCountrySelect = onSelect;
+        render();
+    };
+
+    renderHeadlineList();
 
     // Pan, click-pin, & cursor lat/lon tracking
     let dragging = false;
@@ -363,7 +417,19 @@ export function initWorldMap(
             const h = canvas.height;
             const pxPerDeg = (Math.min(w, h * 1.45) / 360) * zoom;
 
-            for (const hl of WORLD_HEADLINES) {
+            for (const c of countries) {
+                for (const lonWrap of [-360, 0, 360]) {
+                    const [cx, cy] = project(c.lon, c.lat, w, h, pxPerDeg, lonWrap);
+                    if (Math.hypot(sx - cx, sy - cy) < 18 * dpr) {
+                        selectedCountryId = c.id;
+                        render();
+                        onCountrySelect?.(c);
+                        return;
+                    }
+                }
+            }
+
+            for (const hl of activeHeadlines) {
                 for (const lonWrap of [-360, 0, 360]) {
                     const [px, py] = project(hl.lon, hl.lat, w, h, pxPerDeg, lonWrap);
                     if (Math.hypot(sx - px, sy - py) < 20 * dpr) {
@@ -406,5 +472,5 @@ export function initWorldMap(
     zoomOutBtn.addEventListener("click", () => focusOn(centerLat, centerLon, zoom / 1.5));
     resetBtn.addEventListener("click", () => focusOn(18, 5, 1.35));
 
-    return { resize, focusOn };
+    return { resize, focusOn, setHeadlines, setCountries };
 }

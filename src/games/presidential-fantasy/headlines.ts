@@ -70,11 +70,13 @@ export const WORLD_HEADLINES: WorldHeadline[] = [
 export interface TvController {
     texture: DynamicTexture;
     nextHeadline: () => void;
+    setHeadlines: (headlines: WorldHeadline[]) => void;
     dispose: () => void;
 }
 
 export function createTvHeadlineController(scene: Scene): TvController {
     const tex = new DynamicTexture("ovalTvTexture", { width: 1024, height: 576 }, scene, true);
+    let headlines: WorldHeadline[] = [...WORLD_HEADLINES];
     let idx = 0;
     let tickerOffset = 0;
 
@@ -82,7 +84,8 @@ export function createTvHeadlineController(scene: Scene): TvController {
         const ctx = tex.getContext() as CanvasRenderingContext2D;
         const w = 1024;
         const h = 576;
-        const item = WORLD_HEADLINES[idx];
+        const activeList = headlines.length > 0 ? headlines : WORLD_HEADLINES;
+        const item = activeList[idx % activeList.length];
 
         // Dark studio backdrop
         const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -127,8 +130,8 @@ export function createTvHeadlineController(scene: Scene): TvController {
         drawWrappedText(ctx, item.summary, 42, 365, w - 84, 38);
 
         // Slide indicator dots
-        for (let i = 0; i < WORLD_HEADLINES.length; i++) {
-            ctx.fillStyle = i === idx ? "#eab308" : "rgba(255,255,255,0.22)";
+        for (let i = 0; i < activeList.length; i++) {
+            ctx.fillStyle = i === idx % activeList.length ? "#eab308" : "rgba(255,255,255,0.22)";
             ctx.beginPath();
             ctx.arc(54 + i * 24, h - 86, 6, 0, Math.PI * 2);
             ctx.fill();
@@ -143,7 +146,7 @@ export function createTvHeadlineController(scene: Scene): TvController {
         ctx.font = "bold 22px sans-serif";
         ctx.fillText("WORLD WIRE", 14, h - 20);
 
-        const tickerText = WORLD_HEADLINES.map((hl) => `[${hl.region}] ${hl.title}`).join("   •   ");
+        const tickerText = activeList.map((hl) => `[${hl.region}] ${hl.title}`).join("   •   ");
         ctx.save();
         ctx.beginPath();
         ctx.rect(165, h - 56, w - 165, 56);
@@ -162,7 +165,8 @@ export function createTvHeadlineController(scene: Scene): TvController {
     draw();
 
     const slideTimer = window.setInterval(() => {
-        idx = (idx + 1) % WORLD_HEADLINES.length;
+        const len = headlines.length > 0 ? headlines.length : WORLD_HEADLINES.length;
+        idx = (idx + 1) % len;
         draw();
     }, 7000);
 
@@ -174,7 +178,13 @@ export function createTvHeadlineController(scene: Scene): TvController {
     return {
         texture: tex,
         nextHeadline: () => {
-            idx = (idx + 1) % WORLD_HEADLINES.length;
+            const len = headlines.length > 0 ? headlines.length : WORLD_HEADLINES.length;
+            idx = (idx + 1) % len;
+            draw();
+        },
+        setHeadlines: (next: WorldHeadline[]) => {
+            headlines = next.length > 0 ? [...next] : [...WORLD_HEADLINES];
+            idx = 0;
             draw();
         },
         dispose: () => {

@@ -22,6 +22,8 @@
           </div>
         </div>
         <div class="hud-actions">
+          <button id="briefingToggleBtn" type="button" title="Open President's Daily Brief (B)">Briefing [B]</button>
+          <button id="endWeekBtn" type="button" class="hud-end-week-btn" title="Advance to Next Week (T)">End Week [T]</button>
           <button id="standToggleBtn" type="button" title="Stand up / Sit at desk (F)">Stand Up [F]</button>
           <button id="notebookToggleBtn" type="button" title="Open Contact Notebook (N)">Notebook [N]</button>
           <button id="phoneToggleBtn" type="button" title="Open White House Phone (P)">Phone [P]</button>
@@ -29,6 +31,8 @@
           <button id="mapToggleBtn" type="button" title="Rooms & Teleport (M)">Rooms [M]</button>
         </div>
       </div>
+
+      <div id="vitalsBar" class="hud-vitals"></div>
 
       <div id="loadingBar" class="hud-loading">
         <div class="loading-row">
@@ -41,6 +45,8 @@
       <div class="hud-controls">
         <span><kbd>Click</kbd> Look</span>
         <span><kbd>E</kbd> Interact</span>
+        <span><kbd>B</kbd> Briefing</span>
+        <span><kbd>T</kbd> End Week</span>
         <span><kbd>N</kbd> Notebook</span>
         <span><kbd>P</kbd> Phone</span>
         <span><kbd>G</kbd> World Map</span>
@@ -54,8 +60,9 @@
       <div class="overlay-card">
         <div class="overlay-eyebrow">EXECUTIVE RESIDENCE &amp; WEST WING</div>
         <h1>Presidential Fantasy</h1>
-        <p>First-person White House exploration. Click below to take your place behind the Resolute Desk.</p>
-        <button id="enterBtn" type="button">Enter the Oval Office</button>
+        <p>Open-ended first-person geopolitical strategy. Take your seat behind the Resolute Desk, manage crises, or consolidate total power.</p>
+        <div id="difficultySelector" class="difficulty-selector"></div>
+        <button id="enterBtn" type="button">Begin Term in the Oval Office</button>
         <div class="overlay-hint">Press <kbd>ESC</kbd> anytime to release cursor</div>
       </div>
     </div>
@@ -117,11 +124,63 @@
         <div class="world-map-body">
           <canvas id="worldMapCanvas"></canvas>
           <aside class="world-map-sidebar">
+            <div id="worldMapCountryDossier" class="world-map-dossier"></div>
             <div id="worldMapSelected" class="world-map-selected"></div>
             <div class="world-map-sidebar-title">GLOBAL HEADLINES</div>
             <div id="worldMapHeadlines" class="world-map-headlines"></div>
           </aside>
         </div>
+      </div>
+    </div>
+
+    <div id="briefingModal" class="hidden" aria-hidden="true">
+      <div class="briefing-card">
+        <div class="phone-header">
+          <div>
+            <div class="phone-eyebrow">CLASSIFIED — FOR THE PRESIDENT'S EYES ONLY</div>
+            <h2 id="briefingTitle">President's Daily Brief — Week 1</h2>
+          </div>
+          <div class="briefing-header-actions">
+            <button id="briefingEndWeekBtn" type="button" class="briefing-end-week-btn">End Week →</button>
+            <button id="closeBriefingBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div id="briefingBody" class="briefing-body"></div>
+      </div>
+    </div>
+
+    <div id="opPlannerModal" class="hidden" aria-hidden="true">
+      <div class="briefing-card">
+        <div class="phone-header">
+          <div>
+            <div class="phone-eyebrow">SITUATION ROOM — JOINT CHIEFS OPERATION PLANNER</div>
+            <h2 id="opPlannerTitle">Plan Operation</h2>
+          </div>
+          <button id="closeOpPlannerBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="opPlannerBody" class="briefing-body"></div>
+      </div>
+    </div>
+
+    <div id="visitorModal" class="hidden" aria-hidden="true">
+      <div class="briefing-card">
+        <div class="phone-header">
+          <div>
+            <div class="phone-eyebrow">OVAL OFFICE — IN-PERSON MEETING</div>
+            <h2 id="visitorNameTitle">Visitor</h2>
+          </div>
+          <button id="closeVisitorBtn" type="button" class="modal-close-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="visitorBody" class="briefing-body"></div>
+      </div>
+    </div>
+
+    <div id="gameOverModal" class="hidden" aria-hidden="true">
+      <div class="overlay-card">
+        <div class="overlay-eyebrow">TERM TERMINATED</div>
+        <h1 id="gameOverTitle">Removed from Office</h1>
+        <p id="gameOverSummary"></p>
+        <button id="restartGameBtn" type="button">Start New Term</button>
       </div>
     </div>
 

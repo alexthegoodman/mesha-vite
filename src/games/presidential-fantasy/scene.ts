@@ -32,6 +32,7 @@ export type LoadProgressCallback = (loaded: number, total: number, label: string
 
 export interface WhiteHouseSceneHandles {
     tvController: TvController;
+    setVisitor: (visitor: { name: string; title: string } | null) => void;
 }
 
 interface InstanceOptions {
@@ -200,9 +201,11 @@ export async function buildWhiteHouseScene(
 
     buildDeskPhone(scene, new Vector3(ox - 0.55, oy + 0.79, oz - 2.18));
     buildDeskMonitor(scene, new Vector3(ox + 0.56, oy + 0.79, oz - 1.92));
+    buildDeskBriefingFolder(scene, new Vector3(ox - 0.06, oy + 0.79, oz - 2.12));
 
     const tvController = createTvHeadlineController(scene);
     buildOvalTv(scene, new Vector3(ox + 1.95, oy, oz + 3.45), tvController);
+    const visitorHandle = buildOfficeVisitor(scene, new Vector3(ox + 0.95, oy + 0.2, oz - 0.55));
     buildOvalOfficeDetails(scene, OVAL_OFFICE_ORIGIN);
     buildWarRoomDoorTrigger(scene, OVAL_OFFICE_ORIGIN);
     buildWarRoom(scene, WAR_ROOM_ORIGIN, tvController);
@@ -278,7 +281,7 @@ export async function buildWhiteHouseScene(
         spawn("flowers.glb", `rose_flowers_${i}`, { position: [x + 0.4, 0, oz - 9.4], rotationY: i * 0.5, scale: 1.2, collisions: false });
     }
 
-    return { tvController };
+    return { tvController, setVisitor: visitorHandle.setVisitor };
 }
 
 function buildGrounds(scene: Scene): void {
@@ -340,6 +343,50 @@ function buildDeskPhone(scene: Scene, pos: Vector3): void {
         m.metadata = {
             interactId: "phone",
             interactLabel: "[E] Use White House Phone",
+        };
+    }
+}
+
+function buildDeskBriefingFolder(scene: Scene, pos: Vector3): void {
+    const root = new TransformNode("desk_briefing_folder", scene);
+    root.position.copyFrom(pos);
+    root.rotation.y = -0.1;
+
+    const folderMat = new PBRMaterial("deskBriefingMat", scene);
+    folderMat.albedoColor = new Color3(0.11, 0.17, 0.30);
+    folderMat.roughness = 0.55;
+    folderMat.metallic = 0.08;
+
+    const sealMat = new PBRMaterial("deskBriefingSealMat", scene);
+    sealMat.albedoColor = new Color3(0.84, 0.68, 0.24);
+    sealMat.roughness = 0.25;
+    sealMat.metallic = 0.85;
+
+    const paperMat = new PBRMaterial("deskBriefingPaperMat", scene);
+    paperMat.albedoColor = new Color3(0.95, 0.94, 0.90);
+    paperMat.roughness = 0.85;
+    paperMat.metallic = 0.0;
+
+    const cover = MeshBuilder.CreateBox("desk_brief_cover", { width: 0.26, height: 0.016, depth: 0.34 }, scene);
+    cover.position.set(0, 0.008, 0);
+    cover.parent = root;
+    cover.material = folderMat;
+
+    const pages = MeshBuilder.CreateBox("desk_brief_pages", { width: 0.24, height: 0.012, depth: 0.32 }, scene);
+    pages.position.set(0.005, 0.009, 0);
+    pages.parent = root;
+    pages.material = paperMat;
+
+    const seal = MeshBuilder.CreateCylinder("desk_brief_seal", { diameter: 0.055, height: 0.004, tessellation: 20 }, scene);
+    seal.position.set(0, 0.018, -0.05);
+    seal.parent = root;
+    seal.material = sealMat;
+
+    for (const m of [cover, pages, seal]) {
+        m.isPickable = true;
+        m.metadata = {
+            interactId: "briefing",
+            interactLabel: "[E] Open President's Daily Brief [B]",
         };
     }
 }
@@ -502,6 +549,123 @@ function buildOvalTv(scene: Scene, pos: Vector3, tvController: TvController): vo
             interactLabel: "[E] Next World Headline",
         };
     }
+}
+
+function buildOfficeVisitor(
+    scene: Scene,
+    pos: Vector3,
+): { setVisitor: (visitor: { name: string; title: string } | null) => void } {
+    const root = new TransformNode("oval_office_visitor", scene);
+    root.position.copyFrom(pos);
+    // Face the President seated behind the Resolute Desk (-Z, slight angle)
+    root.rotation.y = Math.PI + 0.35;
+
+    const suitMat = new PBRMaterial("visitorSuitMat", scene);
+    suitMat.albedoColor = new Color3(0.09, 0.11, 0.16);
+    suitMat.roughness = 0.72;
+    suitMat.metallic = 0.05;
+
+    const shirtMat = new PBRMaterial("visitorShirtMat", scene);
+    shirtMat.albedoColor = new Color3(0.94, 0.95, 0.97);
+    shirtMat.roughness = 0.65;
+    shirtMat.metallic = 0.0;
+
+    const tieMat = new PBRMaterial("visitorTieMat", scene);
+    tieMat.albedoColor = new Color3(0.55, 0.1, 0.14);
+    tieMat.roughness = 0.45;
+    tieMat.metallic = 0.05;
+
+    const skinMat = new PBRMaterial("visitorSkinMat", scene);
+    skinMat.albedoColor = new Color3(0.84, 0.67, 0.54);
+    skinMat.roughness = 0.62;
+    skinMat.metallic = 0.0;
+
+    const hairMat = new PBRMaterial("visitorHairMat", scene);
+    hairMat.albedoColor = new Color3(0.16, 0.13, 0.11);
+    hairMat.roughness = 0.78;
+    hairMat.metallic = 0.02;
+
+    const legL = MeshBuilder.CreateCylinder("vis_leg_l", { diameter: 0.14, height: 0.86 }, scene);
+    legL.position.set(-0.1, 0.43, 0);
+    legL.parent = root;
+    legL.material = suitMat;
+
+    const legR = MeshBuilder.CreateCylinder("vis_leg_r", { diameter: 0.14, height: 0.86 }, scene);
+    legR.position.set(0.1, 0.43, 0);
+    legR.parent = root;
+    legR.material = suitMat;
+
+    const torso = MeshBuilder.CreateBox("vis_torso", { width: 0.4, height: 0.56, depth: 0.22 }, scene);
+    torso.position.set(0, 1.14, 0);
+    torso.parent = root;
+    torso.material = suitMat;
+
+    const shirt = MeshBuilder.CreateBox("vis_shirt", { width: 0.14, height: 0.36, depth: 0.226 }, scene);
+    shirt.position.set(0, 1.22, 0.005);
+    shirt.parent = root;
+    shirt.material = shirtMat;
+
+    const tie = MeshBuilder.CreateBox("vis_tie", { width: 0.045, height: 0.3, depth: 0.232 }, scene);
+    tie.position.set(0, 1.2, 0.007);
+    tie.parent = root;
+    tie.material = tieMat;
+
+    const armL = MeshBuilder.CreateCylinder("vis_arm_l", { diameter: 0.1, height: 0.54 }, scene);
+    armL.position.set(-0.26, 1.12, 0);
+    armL.rotation.z = 0.08;
+    armL.parent = root;
+    armL.material = suitMat;
+
+    const armR = MeshBuilder.CreateCylinder("vis_arm_r", { diameter: 0.1, height: 0.54 }, scene);
+    armR.position.set(0.26, 1.12, 0);
+    armR.rotation.z = -0.08;
+    armR.parent = root;
+    armR.material = suitMat;
+
+    const head = MeshBuilder.CreateSphere("vis_head", { diameter: 0.23, segments: 14 }, scene);
+    head.position.set(0, 1.56, 0);
+    head.parent = root;
+    head.material = skinMat;
+
+    const hair = MeshBuilder.CreateSphere("vis_hair", { diameter: 0.24, segments: 12 }, scene);
+    hair.position.set(0, 1.59, -0.015);
+    hair.scaling.set(1.0, 0.85, 1.0);
+    hair.parent = root;
+    hair.material = hairMat;
+
+    const parts = [legL, legR, torso, shirt, tie, armL, armR, head, hair];
+    for (const m of parts) {
+        m.isPickable = true;
+        m.metadata = {
+            interactId: "visitor",
+            interactLabel: "[E] Speak with Visitor",
+        };
+    }
+
+    let t = 0;
+    scene.registerBeforeRender(() => {
+        if (!root.isEnabled()) return;
+        t += scene.getEngine().getDeltaTime() * 0.0015;
+        head.rotation.y = Math.sin(t) * 0.08;
+        torso.position.y = 1.14 + Math.sin(t * 1.4) * 0.006;
+    });
+
+    const setVisitor = (visitor: { name: string; title: string } | null) => {
+        root.setEnabled(Boolean(visitor));
+        const label = visitor ? `[E] Speak with ${visitor.name} (${visitor.title})` : "";
+        for (const m of parts) {
+            m.isPickable = Boolean(visitor);
+            m.metadata = visitor
+                ? {
+                      interactId: "visitor",
+                      interactLabel: label,
+                  }
+                : null;
+        }
+    };
+
+    setVisitor(null);
+    return { setVisitor };
 }
 
 function buildWarRoomDoorTrigger(scene: Scene, ovalOrigin: [number, number, number]): void {
