@@ -6,7 +6,9 @@ You can test and try all the models here: https://mesha.indie-machine.com/
 
 Hand the CLI to your agent, so your agent can focus on gameplay mechanics and logic.
 
+
 Due to the dozen(s) of adjustable parameters enabled on each model, there are millions of potential model variations available via Mesha.
+
 
 ## Installation
 
@@ -23,6 +25,7 @@ npm install -g mesha-cli
 ```
 
 Requires Node.js 22 or newer.
+
 
 ## Usage Examples
 
@@ -93,9 +96,13 @@ By default, `mesha export` bakes each part's built-in `MaterialPreset` as a comp
 
 - **List available material sets**: `mesha list --materials`
 - **Auto-apply matching PBR maps (`--pbr`)**: Maps each part's `MaterialPreset` (e.g., `masonry.concrete`, `metal.steel`, `wood.oak`, `composite.slate`) to its corresponding folder in `./materials`. Unmapped presets (such as glass, emissive `glow.*`, and `paint.*`) fall back to flat PBR factors.
+
 - **Override specific regions (`--material` / `--materials`)**: Assign a material folder to a named part region (or `*` for all regions), or pass `none` / `flat` to keep a region as flat PBR. Explicit overrides take precedence over `--pbr` and can also be used without `--pbr`.
+
 - **Omit height maps (`--no-height`)**: Excludes `height.png` from GLB material extras for smaller files.
+
 - **Batch manifests (`--config`)**: Supports `"pbr": true`, `"materials": { "<region>": "<folder>" }`, `"materialsDir": "<path>"`, and `"noHeight": true` at the top level or per job.
+
 
 ```bash
 # Auto-apply matching PBR maps from ./materials
@@ -110,6 +117,7 @@ mesha export --config ./example-scenes/cyberpunk-scene/manifest.json --pbr
 
 Each folder under `./materials/<name>/` expects `basecolor.png` (sRGB) and optional `normal.png` (+Y OpenGL tangent-space), `roughness.png`, `metallic.png`, and `height.png` (linear).
 
+
 ### Discovering More Presets & Materials
 
 Run `mesha inspect <id>` on any object or scene to see its full list of presets, valid material IDs, parameter ranges, and geometry rules before exporting:
@@ -118,3 +126,285 @@ Run `mesha inspect <id>` on any object or scene to see its full list of presets,
 mesha inspect nature.palm
 mesha inspect architecture.house --json
 ```
+## Complete Library
+
+`npx mesha-cli list`
+
+people.human         Human [People] (64 params, 9 presets)
+  A person with an anatomical body and face, posable, dressed in physically draped clothes and shoes, with styled hair that moves.
+
+people.combat_armor  Combat Armor [People] (12 params, 4 presets)
+  A soldier's armor sized to the human: helmet and visor, plate carrier, pauldrons, belt pouches, knee pads and a glowing power pack.
+
+people.warden_garb   Warden Garb [People] (11 params, 4 presets)
+  A warrior-priest's garb from the kingdoms below, sized to the human: deep hood, mantle, glowing-eyed bronze mask, tabard with the river's emblem, bracers, a shoulder guard and a belt of river-water vials.
+
+furniture.office_chair Office Chair [Furniture] (26 params, 4 presets)
+  Task chair with star base and casters or four legs, curved back, arms and headrest.
+
+furniture.table      Table [Furniture] (18 params, 4 presets)
+  Rectangular, rounded, oval or round top on four legs or a pedestal.
+
+furniture.resolute_desk Resolute Desk [Furniture] (15 params, 4 presets)
+  The Resolute Desk: a double-pedestal oak partners desk with a hinged Presidential Seal modesty panel, tooled writing inlay, working lap and pedestal drawers, and stepped plinth base.
+
+furniture.cabinet    Cabinet [Furniture] (25 params, 6 presets)
+  Doors, drawers or open bays in a carcass on a plinth, legs or feet, with an optional worktop.
+
+furniture.chair      Chair, Stool & Bench [Furniture] (25 params, 7 presets)
+  Dining chairs, stools and benches: seat, legs, stretchers, back and arms.
+
+furniture.sofa       Sofa & Armchair [Furniture] (20 params, 6 presets)
+  Armchairs, loveseats and sofas: cushions, arms, back and legs.
+
+furniture.bed        Bed [Furniture] (24 params, 6 presets)
+  Single to king beds and bunks: frame, mattress, headboard, bedding and storage.
+
+furniture.shelving   Bookshelf & Shelving [Furniture] (22 params, 5 presets)
+  Panelled bookcase or open-frame rack, with optional books on the shelves.
+
+furniture.workbench  Workbench [Furniture] (15 params, 5 presets)
+  Woodshop, mechanic's rolling tool chest, or tech workbench with hollow drawer cabinet, pegboard, overhead light, and bench vise.
+
+household.bottle     Bottle [Household] (17 params, 5 presets)
+  Wine, beer, milk or apothecary bottle with label and cap.
+
+household.mug        Mug [Household] (11 params, 4 presets)
+  Hollow stoneware mug or cup with a loop or ear handle.
+
+household.dish       Plate, Bowl & Tray [Household] (18 params, 8 presets)
+  Plates, bowls, saucers and platters with real wall thickness, and serving trays.
+
+household.book       Book [Household] (15 params, 5 presets)
+  Hardcover, paperback or leather-bound book; standing, lying or open.
+
+household.crate      Crate, Carton & Bin [Household] (17 params, 6 presets)
+  Timber crate, cardboard carton or plastic tote: hollow, with lids, flaps and hand holes.
+
+household.table_lamp Table Lamp [Household] (16 params, 5 presets)
+  A sculpted table lamp with an open shade, turned base and metal fittings.
+
+household.coffee_maker Coffee Maker [Household] (24 params, 5 presets)
+  Compact, retro or cafe espresso machine with portafilters, steam wand and cup tray.
+
+household.desktop_computer Desktop Computer [Household] (22 params, 5 presets)
+  Customizable desktop computer setup with recessed monitor, optional windowed PC tower, mechanical keyboard, and mouse.
+
+household.laptop     Laptop [Household] (14 params, 4 presets)
+  Articulated clamshell laptop with individual keycaps, trackpad, side ports, and recessed display.
+
+household.desk_organizer Desk Organizer [Household] (10 params, 4 presets)
+  Multi-compartment desk organizer with hollow pen cup, sticky-note bay, pens, and sliding drawer.
+
+household.keyboard   Keyboard [Household] (13 params, 4 presets)
+  Standalone mechanical, slim, or retro keyboard with keycaps, flip-out feet, and optional wrist rest.
+
+household.notebook   Notebook [Household] (11 params, 4 presets)
+  Spiral-bound or hardcover office notebook with page block, elastic band, and closed or open pose.
+
+household.pen        Pen [Household] (10 params, 4 presets)
+  Ballpoint, fountain, or technical pen with tapered barrel, pocket clip, and optional desk stand.
+
+household.stapler    Stapler [Household] (9 params, 4 presets)
+  Hinged desktop stapler with rubber base, chrome anvil plate, and articulated upper arm.
+
+household.refrigerator Refrigerator [Household] (16 params, 5 presets)
+  Top-freezer, French-door, or retro refrigerator with hollow bays, glass shelves, crisper drawers, and articulated doors.
+
+household.stove      Kitchen Stove [Household] (17 params, 5 presets)
+  Freestanding gas, induction, or retro kitchen range with hollow oven cavity, racks, glass-window door, burners, and warming drawer.
+
+household.toilet     Toilet [Household] (17 params, 5 presets)
+  Ceramic toilet with hollow bowl, water, hinged seat and lid, flush tank or commercial valve, and supply plumbing.
+
+household.sink       Bathroom Sink [Household] (16 params, 5 presets)
+  Bathroom sink with hollow basin, drain, faucet and handles, optional water, and pedestal, console, or vanity base.
+
+household.bathtub    Bathtub [Household] (12 params, 5 presets)
+  Freestanding, clawfoot, or alcove bathtub with hollow basin, drain, bathwater, faucet and handheld shower.
+
+household.potted_plant Potted Plant [Household] (12 params, 6 presets)
+  A houseplant in a terracotta, glazed or concrete pot: fern, parlour palm, succulent, snake plant, topiary or tulips.
+
+household.painting   Painting [Household] (16 params, 5 presets)
+  A wall-mounted painting with a recessed canvas surface for artwork materials, customizable ornate/bevelled/shadowbox/arched frames, optional mat, glass, and brass nameplate.
+
+architecture.dome_building Dome Building [Architecture] (24 params, 5 presets)
+  An empty domed hall with an open entrance, exterior columns and sculptural roof ribs.
+
+architecture.rust_dome Rust Dome [Architecture] (42 params, 5 presets)
+  A many-storeyed rusting dome: a concrete drum with real window openings under a ribbed steel shell with missing panels, a lobby behind half-open blast doors, decks round an atrium and lift core, and a beacon mast over the oculus.
+
+architecture.house   House [Architecture] (63 params, 6 presets)
+  A walkable residential house: centre hall and staircase, rooms on every storey, real doors and windows, porch, roof with dormers and chimneys.
+
+architecture.white_house White House [Architecture] (36 params, 5 presets)
+  The White House Executive Residence: three walkable storeys with State Rooms, elliptical South Bow, pedimented North Portico, semicircular South Portico with Truman Balcony, and roof balustrade.
+
+architecture.oval_office Oval Office [Architecture] (21 params, 3 presets)
+  The Oval Office: an elliptical neoclassical room with three tall South windows, four perimeter doors, North fireplace and mantelpiece, chair rail, crown cornice, and removable ceiling.
+
+architecture.barn    Barn [Architecture] (37 params, 5 presets)
+  A timber-framed barn with gambrel, gable or monitor roof, sliding or hinged X-braced doors, hayloft with ladder and hay hood, stalls, cupola and optional side lean-to.
+
+architecture.grain_silo Grain Silo [Architecture] (23 params, 5 presets)
+  A farm grain silo or steel grain bin with dome or conical roof, tension hoops, unloading chute, caged ladder, blower fill pipe and base auger.
+
+architecture.water_tower Water Tower [Architecture] (24 params, 4 presets)
+  An elevated water tower on braced trestle legs or a pedestal column with a cylindrical or timber-stave tank, conical or domed roof, catwalk, riser pipe and ladder.
+
+architecture.windmill Windmill [Architecture] (20 params, 4 presets)
+  A farmstead wind-pump lattice tower or masonry tower windmill with rotating multi-blade rotor or canvas sails, tail vane, platform deck, pump rod and ladder.
+
+architecture.ruin    Ruined Wall [Architecture] (16 params, 5 presets)
+  A broken masonry wall: brick or block courses down to a ragged top, shell holes, empty window openings, a return wall, a remnant floor slab with rebar and a rubble pile.
+
+architecture.cave_dwelling Cavestone Dwelling [Architecture] (17 params, 5 presets)
+  A carved-stone tower house of an underground kingdom: one to three tapering tiers under a dome or onion roof crowned by a glowing crystal, an arched doorway, round windows lit by river light or candles, lanterns, and an optional state of ruin.
+
+architecture.river_shrine River Shrine [Architecture] (13 params, 5 presets)
+  A round shrine to a sacred river: stepped platform, a ring of carved pillars under a lintel, a glowing basin with channels to the river, and a crystal-crowned spire. It can be shattered.
+
+architecture.hab_lodge Hab Lodge [Architecture] (41 params, 5 presets)
+  Interplanetary lodgings: a panelled habitat hull on landing legs with guest cabins off a central corridor, an airlock and boarding stair, a spiral stair between decks and an observation dome.
+
+architecture.wasteland_depot Wasteland Depot [Architecture] (41 params, 5 presets)
+  A fortified, half-wrecked steel warehouse: rusted corrugated cladding with missing and patched sheets, broken and boarded windows, a jammed roller door, a mezzanine over offices inside, and a watchtower, sandbags and razor wire outside.
+
+architecture.arcane_emporium Arcane Emporium [Architecture] (39 params, 5 presets)
+  A crooked magic shop: bay shop window and glazed door under a jettied, half-timbered upper floor, a stone tower with a spiral stair and a curled witch-hat roof, glowing crystals and a rune circle.
+
+architecture.city_block City Building [Architecture] (27 params, 7 presets)
+  A city building for any rectangular footprint: storeys of framed windows between piers and spandrels, shopfronts with awnings or a lobby on the ground floor, a cornice and parapet, and plant, a water tank or a stair house on the roof.
+
+transport.street_car Street Car [Transport] (56 params, 5 presets)
+  A tram from heritage trolley to articulated light rail: one to three sections on bogies, raked or bluff noses with a driver's cab at each end, plug, sliding or folding doors, see-through glazing and a fitted interior of seats, poles and lights, on an optional stretch of street or ballasted track.
+
+transport.tractor    Tractor [Transport] (19 params, 5 presets)
+  A farm tractor with lugged rear and steered front tires, sculpted hood and grille, exhaust stack, curved fenders, three-point hitch and open, ROPS or enclosed glass cab.
+
+transport.forklift   Forklift [Transport] (20 params, 5 presets)
+  A counterbalanced industrial forklift with telescoping mast, adjustable tapered forks, tilt cylinders, steered rear wheels, operator station, and overhead guard.
+
+transport.excavator  Excavator [Transport] (17 params, 5 presets)
+  A tracked hydraulic excavator with 360-degree slewing upper house, enclosed glass cab, optional dozer blade, gooseneck boom, dipper stick, and toothed bucket.
+
+transport.sailboat   Sailboat [Transport] (22 params, 4 presets)
+  A sloop-rigged sailboat with sculpted hull, recessed cockpit, cabin coachroof with portlights, keel and rudder, mast with spreaders and standing rigging, and billowing mainsail and jib.
+
+transport.wreck_car  Wrecked Car [Transport] (19 params, 5 presets)
+  A rusting car hulk: sedan, hatchback, pickup or van, with flat or missing wheels that tip it over, smashed glass, a sprung hood, a salvaged door and junk on the roof. It can be burnt out.
+
+transport.gunship    Rotorcraft [Transport] (16 params, 5 presets)
+  A military helicopter: a gunship with stub wings, rocket pods, a chin gun and a sensor ball, or a troop dropship with a side bay that can stand open. Ducted tail fan, twin engines, skids or wheels, searchlight and navigation lights.
+
+transport.container  Shipping Container [Transport] (11 params, 5 presets)
+  A rusting 20 or 40 ft shipping container: hollow, with swinging doors, a cut-in doorway, dents of missing panels, and stacking or tipping over.
+
+street.streetlight   Streetlight, Bollard & Sign [Street] (18 params, 9 presets)
+  Lamp posts, bollards and sign posts, with lit lamps.
+
+street.traffic_light Traffic Light [Street] (15 params, 4 presets)
+  A street intersection traffic signal on a post or cantilevered mast arm with hooded red, amber and green lamps, optional pedestrian crosswalk signal, street sign and controller box.
+
+street.hydrant       Fire Hydrant [Street] (15 params, 4 presets)
+  Cast-iron fire hydrant with nozzles, bolted flanges, and chains.
+
+street.trash_bin     Trash Bin [Street] (11 params, 4 presets)
+  Street and park trash bin with slatted, drum, or wheeled styles and hinged lid or flap.
+
+street.bench         Street Bench [Street] (13 params, 4 presets)
+  Park and street bench with slatted seating, optional backrest, and armrests.
+
+street.utility_pole  Utility Pole [Street] (18 params, 5 presets)
+  A leaning timber utility pole with crossarms, insulators and wires sagging to the next pole, a transformer can, a streetlight arm, a broken arm and a snapped live wire on the ground.
+
+street.barrel        Drum & Barrel [Street] (13 params, 5 presets)
+  Rusted 200-litre steel drums, burn barrels with a fire inside, or plastic barrels, one or a huddle of up to seven, dented and some tipped over.
+
+street.barricade     Barricade [Street] (9 params, 4 presets)
+  Waist-high cover: concrete jersey barriers, a staggered sandbag wall, or a dry-stone wall, in a run of any length.
+
+street.highway_section Highway Section [Street] (26 params, 6 presets)
+  Customizable highway section: ground expressway, elevated viaduct, cable-stayed span, or neon skyway, including curved and broken/collapsed states.
+
+street.vending_machine Vending Machine [Street] (19 params, 5 presets)
+  Glass-front or backlit marquee vending machine with stocked shelves, keypad, card reader and pickup chute.
+
+street.arcade_cabinet Arcade Cabinet [Street] (17 params, 5 presets)
+  Classic upright, candy, or bartop arcade cabinet with tilted recessed screen, lit marquee, joysticks, and hinged coin door.
+
+street.phone_booth   Phone Booth [Street] (13 params, 5 presets)
+  Classic enclosed phone booth, open street payphone kiosk, or cyberpunk vid-booth with glass panels, payphone unit, and articulated door.
+
+street.wasteland_ground Wasteland Ground [Street] (21 params, 5 presets)
+  A plot of bumpy ash dirt with a cracked asphalt road: broken sidewalks and curbs, faded lane paint, potholes, toxic puddles and an optional concrete plaza at the end of the road.
+
+architecture.window  Window [Architecture] (15 params, 4 presets)
+  Casement, sash or fixed window, square or arched, with glazing bars and a sill.
+
+architecture.door    Door [Architecture] (23 params, 5 presets)
+  A hinged door in its frame: raised panels, half glazing, flush or plank, with casing, fanlight and hardware.
+
+architecture.facade  Facade [Architecture] (18 params, 2 presets)
+  A wall with a row of windows (each a procedural Window), plinth and cornice.
+
+architecture.fence   Fence, Gate & Railing [Architecture] (20 params, 6 presets)
+  Picket, board, ranch, iron and glass fences and railings, with a swinging gate.
+
+architecture.stair   Stair, Ramp & Landing [Architecture] (19 params, 6 presets)
+  Straight, landing and L-shaped stairs and accessible ramps, with handrails.
+
+mechanical.gear      Gear [Mechanical] (14 params, 3 presets)
+  Spur gear with solid, spoked or drilled web and a hub.
+
+mechanical.bolt      Bolt [Mechanical] (11 params, 3 presets)
+  Hex, socket-cap or carriage bolt with thread, washer and nut.
+
+mechanical.pipe      Pipe, Elbow & Valve Kit [Mechanical] (22 params, 5 presets)
+  Pipe runs with bends, tees, flanges, valves and supports, sized from one diameter.
+
+mechanical.generator Power Generator [Mechanical] (16 params, 5 presets)
+  Portable roll-cage, enclosed industrial, or fusion core power generator with exhaust stack, control panel, and hinged service bay.
+
+equipment.coil_rifle Coil Rifle [Mechanical] (7 params, 4 presets)
+  A magnetic coil rifle, carbine or pistol: receiver, barrel through glowing accelerator coils, stock, grip, magazine and a holographic sight. Held at the grip (origin), firing along +Z.
+
+equipment.melee_weapon Melee Weapon [Mechanical] (6 params, 4 presets)
+  A surface monoblade with a glowing edge, a warden's glaive (crescent blade, long shaft, crystal socket) or a warden's staff (a bronze cage around a river crystal). Held at the origin, pointing along +Y.
+
+nature.tree          Tree [Nature] (28 params, 7 presets)
+  A broadleaf tree: forking or single-leader trunk, limbs and twigs, and thousands of leaves with seasonal colors.
+
+nature.conifer       Conifer [Nature] (21 params, 6 presets)
+  Spruce, fir, pine or cypress: a single leader with whorled limbs and needle sprays, pine tufts or stylized tiers.
+
+nature.palm          Palm [Nature] (22 params, 5 presets)
+  Coconut, date or royal palm: a curving ringed trunk, a crown of arching fronds, coconuts and dead fronds.
+
+nature.fern          Fern [Nature] (18 params, 5 presets)
+  Boston, maidenhair, bird's nest or tree fern: arching fronds with leaflets, coiled fiddleheads and an optional trunk.
+
+nature.shrub         Shrub [Nature] (20 params, 7 presets)
+  A natural bush, or a clipped ball, hedge or cone topiary, with blossoms, mophead flowers or berries.
+
+nature.grass         Grass [Nature] (19 params, 6 presets)
+  A grass tuft or a patch of clumps, from lawn to pampas plumes, dry savanna or lavender spikes.
+
+nature.crop          Crop [Nature] (23 params, 5 presets)
+  A single crop plant or a planted plot in rows: corn stalks with cobs, golden grain, rosette cabbages, staked fruiting bushes or glowing alien pods.
+
+nature.flowers       Flowers [Nature] (22 params, 6 presets)
+  A single flower or a bed of them: petals in rings or cups, a seed head, a bending stem and leaves.
+
+nature.rock          Rock [Nature] (11 params, 3 presets)
+  Boulder, pebble or cluster of rocks, rounded or faceted.
+
+nature.crystal_cluster Crystal Cluster [Nature] (9 params, 5 presets)
+  Faceted crystals growing from a rocky base, leaning outward, glowing with light or clear as quartz.
+
+creature.skywing     Skywing [Nature] (16 params, 6 presets)
+  A flying creature of the deep: long neck and horned head, lean body on two hind legs, membrane wings on three long fingers, a long tail with a glowing fin, and bioluminescent spots. Optional wound and rider's saddle.
+
+creature.behemoth    Behemoth [Nature] (11 params, 3 presets)
+  A war beast of the deep: elephant bulk, pillar legs, a domed head with a curling trunk and forward tusks, a fire-glowing throat, bronze plates down its spine and a howdah for a rider.
