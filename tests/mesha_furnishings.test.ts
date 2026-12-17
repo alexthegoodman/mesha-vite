@@ -1115,3 +1115,71 @@ describe("Drum Kit (household.drum_kit)", () => {
         expect(shellB.max[2]).toBeLessThanOrEqual(zKickC + kickDepth / 2 + 0.01);
     });
 });
+
+describe("Kitchen small items (toaster, kettle, cookware, utensils)", () => {
+    it("toaster rests on y = 0, has real hollow slots, and lowers toast with leverDown", () => {
+        for (const slots of [2, 4] as const) {
+            const empty = build("household.toaster", { slots, toast: false });
+            expect(empty.stats.bounds!.min[1], `slots=${slots}`).toBeGreaterThanOrEqual(-1e-4);
+            expect(empty.stats.bounds!.min[1], `slots=${slots}`).toBeLessThan(0.002);
+
+            const slotPitch = num("household.toaster", { slots, toast: false }, "slotPitch");
+            const slotFloorY = num("household.toaster", { slots, toast: false }, "slotFloorY");
+            const xSlot = -(slots - 1) / 2 * slotPitch;
+            // Downward ray into the first slot hits the slot floor, not the top deck
+            const hitY = 1 - cast(flatten(empty.mesh), [xSlot, 1, 0], [0, -1, 0]);
+            expect(hitY, `slots=${slots}`).toBeCloseTo(slotFloorY + 0.003, 2);
+        }
+
+        const up = build("household.toaster", { toast: true, leverDown: 0 });
+        const down = build("household.toaster", { toast: true, leverDown: 1 });
+        expect(regionBounds(up.mesh, "toast")!.max[1]).toBeGreaterThan(regionBounds(down.mesh, "toast")!.max[1] + 0.03);
+    });
+
+    it("kettle rests on y = 0 across styles and has a hollow interior when lid opens", () => {
+        for (const style of ["electric", "gooseneck", "stovetop"] as const) {
+            const res = build("household.kettle", { style });
+            expect(res.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(res.stats.bounds!.min[1], style).toBeLessThan(0.002);
+        }
+
+        const open = build("household.kettle", { style: "electric", lidOpen: 75 });
+        const y0 = num("household.kettle", { style: "electric", lidOpen: 75 }, "y0");
+        const wall = num("household.kettle", { style: "electric", lidOpen: 75 }, "wall");
+        const hitY = 1 - cast(flatten(open.mesh), [0, 1, 0], [0, -1, 0]);
+        expect(hitY).toBeCloseTo(y0 + wall, 2);
+    });
+
+    it("cookware rests on y = 0 across all styles, has hollow interior, and lifts lid", () => {
+        for (const style of ["saucepan", "stockpot", "frying_pan", "dutch_oven", "wok"] as const) {
+            const res = build("household.cookware", { style });
+            expect(res.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(res.stats.bounds!.min[1], style).toBeLessThan(0.002);
+        }
+
+        const openPot = build("household.cookware", { style: "stockpot", hasLid: false });
+        const yFloor = num("household.cookware", { style: "stockpot", hasLid: false }, "yFloor");
+        const wall = num("household.cookware", { style: "stockpot", hasLid: false }, "wall");
+        const hitY = 1 - cast(flatten(openPot.mesh), [0, 1, 0], [0, -1, 0]);
+        expect(hitY).toBeCloseTo(yFloor + wall, 2);
+
+        const closed = build("household.cookware", { hasLid: true, lidLift: 0 });
+        const lifted = build("household.cookware", { hasLid: true, lidLift: 0.08 });
+        expect(lifted.stats.bounds!.max[1]).toBeGreaterThan(closed.stats.bounds!.max[1] + 0.07);
+    });
+
+    it("utensils rest cleanly on y = 0 across all 7 styles and slotted spatula has real open slots", () => {
+        for (const style of ["chef_knife", "spatula", "ladle", "wooden_spoon", "whisk", "fork", "dinner_spoon"] as const) {
+            const res = build("household.utensils", { style });
+            expect(res.stats.bounds!.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(res.stats.bounds!.min[1], style).toBeLessThan(0.005);
+        }
+
+        const spat = build("household.utensils", { style: "spatula", slotted: true });
+        const zFront = num("household.utensils", { style: "spatula", slotted: true }, "zFront");
+        const spatL = num("household.utensils", { style: "spatula", slotted: true }, "spatL");
+        // Center slot passes all the way through
+        const hitCenterSlot = cast(flatten(spat.mesh), [0, 0.5, zFront - spatL / 2], [0, -1, 0]);
+        expect(hitCenterSlot).toBe(Infinity);
+    });
+});

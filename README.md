@@ -187,6 +187,18 @@ household.table_lamp Table Lamp [Household] (16 params, 5 presets)
 household.coffee_maker Coffee Maker [Household] (24 params, 5 presets)
   Compact, retro or cafe espresso machine with portafilters, steam wand and cup tray.
 
+household.toaster    Toaster [Household] (17 params, 4 presets)
+  2- or 4-slice pop-up toaster with real hollow slots, carriage lever, browning dial, and optional toast.
+
+household.kettle     Kettle [Household] (14 params, 5 presets)
+  Electric, gooseneck pour-over, or stovetop whistling kettle with hollow body, spout, handle, and lid.
+
+household.cookware   Cookware (Pots & Pans) [Household] (15 params, 5 presets)
+  Saucepans, stockpots, frying pans, Dutch ovens, and woks with hollow interiors, handles, and optional lids.
+
+household.utensils   Kitchen Utensils [Household] (12 params, 6 presets)
+  Chef's knife, spatula, ladle, wooden spoon, balloon whisk, fork, and dinner spoon.
+
 household.desktop_computer Desktop Computer [Household] (22 params, 5 presets)
   Customizable desktop computer setup with recessed monitor, optional windowed PC tower, mechanical keyboard, and mouse.
 

@@ -69,7 +69,7 @@ Think about what an agent needs to furnish a complete environment.
 
 Kitchen
 
-Utensils, cookware, toaster, kettle, pots, pans.
+Utensils, cookware, toaster, kettle, pots, pans. (complete)
 
 Bathroom
 

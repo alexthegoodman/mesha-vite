@@ -1,6 +1,6 @@
 # Mesha Object Authoring Standards
 
-We do one object at a time usually, and we focus on realism and beauty, as well as customization.
+We do one object at a time usually, and we focus on realism and beauty, as well as customization. Ideally, each library object has at least a dozen configurable parameters, but some have over upwards of 40 parameters, depending on the complexity and scale of the object at hand.
 
 This document codifies the design, geometry, material, and testing standards for procedural `ObjectDef` assets in `src/mesha/library/`.
 
