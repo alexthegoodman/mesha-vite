@@ -229,6 +229,15 @@ household.potted_plant Potted Plant [Household] (12 params, 6 presets)
 household.painting   Painting [Household] (16 params, 5 presets)
   A wall-mounted painting with a recessed canvas surface for artwork materials, customizable ornate/bevelled/shadowbox/arched frames, optional mat, glass, and brass nameplate.
 
+household.grand_piano Grand Piano [Household] (18 params, 5 presets)
+  Concert or baby grand piano with hollow curved rim, pierced harp plate, overstrung strings, 88 keys, articulated lid and prop stick, pedal lyre, and optional bench.
+
+household.guitar     Guitar [Household] (13 params, 6 presets)
+  Acoustic, classical, electric, or bass guitar (1 to 3 necks) with hollow soundhole or sculpted cutaway body, logarithmic frets, tuners, strings, and optional floor stand.
+
+household.drum_kit   Drum Kit [Household] (15 params, 5 presets)
+  Complete acoustic drum kit with kick drum and pedal, snare on stand, 1-2 rack toms, floor tom, hi-hat, crash and ride cymbals, optional extra crash, throne, and rug.
+
 architecture.dome_building Dome Building [Architecture] (24 params, 5 presets)
   An empty domed hall with an open entrance, exterior columns and sculptural roof ribs.
 

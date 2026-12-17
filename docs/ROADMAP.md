@@ -2,9 +2,9 @@
 
 A. Musical instruments
 
-- household.grand_piano
-- household.guitar
-- household.drum_kit
+- household.grand_piano (complete)
+- household.guitar (complete)
+- household.drum_kit (complete)
 - household.violin
 - household.organ
 - household.synthesizer

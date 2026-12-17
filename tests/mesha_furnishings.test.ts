@@ -995,3 +995,123 @@ describe("Painting (household.painting)", () => {
         expect(regionBounds(full.mesh, "plaque")).not.toBeNull();
     });
 });
+
+describe("Grand Piano (household.grand_piano)", () => {
+    it("rests cleanly on y = 0 across leg styles, casters, and bench options", () => {
+        for (const legStyle of ["turned", "tapered", "column"] as const) {
+            for (const casters of [true, false]) {
+                const res = build("household.grand_piano", { legStyle, casters, includeBench: false });
+                const minY = res.stats.bounds!.min[1];
+                expect(minY, `${legStyle} casters=${casters}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(minY, `${legStyle} casters=${casters}`).toBeLessThan(0.005);
+            }
+        }
+        const withBench = build("household.grand_piano", { includeBench: true });
+        expect(withBench.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(regionBounds(withBench.mesh, "bench")).not.toBeNull();
+        const withoutBench = build("household.grand_piano", { includeBench: false });
+        expect(regionBounds(withoutBench.mesh, "bench")).toBeNull();
+    });
+
+    it("has a real hollow rim cavity, articulated lid, and 88-key keyboard", () => {
+        const closed = build("household.grand_piano", { lidOpen: 0, musicDesk: false });
+        const open = build("household.grand_piano", { lidOpen: 35, musicDesk: true });
+        const yRimTop = num("household.grand_piano", {}, "yRimTop");
+
+        // Opening the lid raises the top bound significantly
+        expect(open.stats.bounds!.max[1]).toBeGreaterThan(closed.stats.bounds!.max[1] + 0.45);
+
+        // Raycast downward from just above rim height (below the open lid, above the closed lid)
+        const openTris = flatten(open.mesh);
+        const closedTris = flatten(closed.mesh);
+        const rayY = yRimTop + 0.05;
+        const openHitY = rayY - cast(openTris, [0.1, rayY, -0.15], [0, -1, 0]);
+        const closedHitY = rayY - cast(closedTris, [0.1, rayY, -0.15], [0, -1, 0]);
+
+        expect(closedHitY).toBeGreaterThan(yRimTop);
+        expect(openHitY).toBeLessThan(yRimTop - 0.10);
+
+        // Both white and black key regions exist
+        expect(regionBounds(open.mesh, "whiteKey")).not.toBeNull();
+        expect(regionBounds(open.mesh, "blackKey")).not.toBeNull();
+
+        // Strings stay inside the rim behind the cheek/pinblock (never poke out over the keyboard)
+        const zCheek = num("household.grand_piano", {}, "zCheek");
+        expect(regionBounds(open.mesh, "copper")!.max[2]).toBeLessThan(zCheek);
+        expect(regionBounds(open.mesh, "steel")!.max[2]).toBeLessThan(zCheek);
+    });
+});
+
+describe("Guitar (household.guitar)", () => {
+    it("rests cleanly on y = 0 across all styles with and without floor stand", () => {
+        for (const style of ["acoustic", "classical", "electric", "bass"] as const) {
+            for (const includeStand of [true, false]) {
+                const res = build("household.guitar", { style, includeStand });
+                const minY = res.stats.bounds!.min[1];
+                expect(minY, `${style} stand=${includeStand}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(minY, `${style} stand=${includeStand}`).toBeLessThan(0.005);
+            }
+        }
+    });
+
+    it("has a real hollow soundhole on acoustic/classical and longer scale on bass", () => {
+        for (const style of ["acoustic", "classical"] as const) {
+            const res = build("household.guitar", { style, includeStand: false });
+            const ySoundhole = num("household.guitar", { style, includeStand: false }, "ySoundhole");
+            const zBodyFront = num("household.guitar", { style, includeStand: false }, "zBodyFront");
+            // Ray offset in -X (-0.032) to clear the strings and pickguard while entering the 0.044-0.048m soundhole
+            const hitZ = 1 - cast(flatten(res.mesh), [-0.032, ySoundhole, 1], [0, 0, -1]);
+            expect(hitZ, style).toBeLessThan(zBodyFront - 0.05);
+        }
+
+        const electric = build("household.guitar", { style: "electric" });
+        const bass = build("household.guitar", { style: "bass" });
+        expect(bass.stats.bounds!.max[1]).toBeGreaterThan(electric.stats.bounds!.max[1] + 0.15);
+
+        // Verify electric body is right-side up: lower bout (y ≈ 0.25) is wider than upper bout (y ≈ 0.45)
+        const eBodyTris = flatten(electric.mesh, ["body"]);
+        const lowerW = 1 - cast(eBodyTris, [1, 0.25, 0.02], [-1, 0, 0]);
+        const upperW = 1 - cast(eBodyTris, [1, 0.45, 0.02], [-1, 0, 0]);
+        expect(lowerW).toBeGreaterThan(upperW + 0.02);
+
+        // Multi-neck support (2 and 3 necks widen body and rest cleanly on y = 0)
+        const doubleNeck = build("household.guitar", { style: "electric", necks: 2 });
+        const tripleNeck = build("household.guitar", { style: "electric", necks: 3 });
+        const doubleAcoustic = build("household.guitar", { style: "acoustic", necks: 2 });
+        expect(doubleNeck.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(doubleNeck.stats.bounds!.max[0]).toBeGreaterThan(electric.stats.bounds!.max[0] + 0.05);
+        expect(tripleNeck.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(tripleNeck.stats.bounds!.max[0]).toBeGreaterThan(doubleNeck.stats.bounds!.max[0] + 0.05);
+        expect(doubleAcoustic.stats.bounds!.min[1]).toBeGreaterThanOrEqual(-1e-4);
+    });
+});
+
+describe("Drum Kit (household.drum_kit)", () => {
+    it("rests cleanly on y = 0 across kit sizes, with and without rug and throne", () => {
+        for (const kitSize of ["jazz", "standard", "rock"] as const) {
+            for (const includeRug of [false, true]) {
+                const res = build("household.drum_kit", { kitSize, includeRug });
+                const minY = res.stats.bounds!.min[1];
+                expect(minY, `${kitSize} rug=${includeRug}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(minY, `${kitSize} rug=${includeRug}`).toBeLessThan(0.005);
+            }
+        }
+    });
+
+    it("toggles throne, rug, extra crash cymbal, and rack tom count cleanly", () => {
+        const bare = build("household.drum_kit", { includeThrone: false, includeRug: false, extraCrash: false, rackToms: 1 });
+        const full = build("household.drum_kit", { includeThrone: true, includeRug: true, extraCrash: true, rackToms: 2 });
+
+        expect(regionBounds(bare.mesh, "throne")).toBeNull();
+        expect(regionBounds(bare.mesh, "rug")).toBeNull();
+        expect(regionBounds(full.mesh, "throne")).not.toBeNull();
+        expect(regionBounds(full.mesh, "rug")).not.toBeNull();
+        expect(regionBounds(full.mesh, "cymbal")!.min[0]).toBeLessThan(regionBounds(bare.mesh, "cymbal")!.min[0] - 0.05);
+
+        // Kick shell stays centered between its hoops & heads
+        const zKickC = num("household.drum_kit", {}, "zKickC");
+        const kickDepth = num("household.drum_kit", {}, "kickDepth");
+        const shellB = regionBounds(bare.mesh, "shell")!;
+        expect(shellB.max[2]).toBeLessThanOrEqual(zKickC + kickDepth / 2 + 0.01);
+    });
+});
