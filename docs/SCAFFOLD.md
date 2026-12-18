@@ -4,7 +4,7 @@
 
 This CLI will be used for initializing and pulling in modular boilerplate for game creation and agentic purposes, like a shadcn for web games.
 
-To make `mesha-cli scaffold` great for both humans and coding agents, the core rule is **interactive by default in a real terminal, strictly flag-driven and non-blocking when an agent invokes it**. If `stdin` isn't a TTY (or `--no-input` is passed), `mesha-cli scaffold` should never hang on a prompt—it should either use safe defaults or fail fast telling the agent which flag is missing.
+To make `mesha-cli scaffold` consistent with the rest of `mesha` and reliable for both humans and coding agents, it is **strictly flag-driven and non-blocking**—commands never launch interactive prompts or hang waiting on `stdin`, and instead use safe defaults or fail fast with clear usage errors.
 
 ### 1. Top-Level Command Surface
 
@@ -12,22 +12,22 @@ Keep the verb set small and predictable so an agent can learn the entire tool in
 
 | Command | Purpose |
 | --- | --- |
-| `mesha-cli scaffold new <name>` | Scaffolds the base project, game loop, and graphics context. |
+| `mesha-cli scaffold new <name>` | Scaffolds the base project, game loop, and WebGPU graphics context. |
 | `mesha-cli scaffold add <module...>` | Injects one or more subsystems and wires them into existing seams. |
 | `mesha-cli scaffold list [category]` | Lists available modules, their dependencies, and short descriptions. |
 | `mesha-cli scaffold inspect` | Outputs a token-efficient map of active modules, shaders, buffers, and edit seams. |
-| `mesha-cli scaffold check` | Validates WGSL/GLSL struct alignment against JS/TS uniform buffers and checks seam integrity. |
+| `mesha-cli scaffold check` | Validates WGSL struct alignment against JS/TS uniform buffers and checks seam integrity. |
 
 ---
 
 ### 2. `mesha-cli scaffold new <project-name>`
 
-For humans, running `mesha-cli scaffold new my-game` launches a quick interactive wizard. For agents, every prompt maps 1:1 to a flag:
+Every option is passed via flags with sensible defaults:
 
-* **`--backend <webgpu | webgl2 | auto>`**: WebGPU is supported across all major browsers now, but still has platform gaps (like Linux desktops and older Android devices), so `auto` (WebGPU with a clean WebGL2 fallback) is a great default for shipping games.
-* **`--preset <blank | fps | third-person | top-down>`**: Pre-selects a sensible bundle of camera, input, and projection math so you aren't starting from a black screen.
-* **`--loop <fixed | variable>`**: Fixed-timestep accumulator (best for physics/determinism) vs. simple `requestAnimationFrame` delta.
-* **`--yes` / `--no-input`**: Skips all interactive prompts and uses defaults.
+* **`--preset <blank | fps | third-person | top-down>`**: Pre-selects a sensible bundle of camera, input, and projection math so you aren't starting from a black screen (default: `blank`).
+* **`--loop <fixed | variable>`**: Fixed-timestep accumulator (best for physics/determinism) vs. simple `requestAnimationFrame` delta (default: `fixed`).
+
+All scaffolded graphics code targets **WebGPU + WGSL** directly. Platform fallbacks will be handled separately via a WebGPU-over-WebGL2 polyfill rather than maintaining dual shader/renderer backends in scaffolded projects.
 
 ---
 
@@ -37,7 +37,7 @@ The power of `mesha-cli scaffold add` is **dependency resolution**. If an agent 
 
 | Category | Modules | What It Scaffolds (Zero-Dep Web APIs) |
 | --- | --- | --- |
-| **Visuals & Rendering** | `pbr-basic`, `shadows`, `skybox`, `post-fx`, `particles-gpu`, `instancing`, `debug-draw` | WGSL/GLSL shaders, bind groups, offscreen render targets, GPU compute particle passes (WebGPU), and wireframe/bounding-box debug overlays. |
+| **Visuals & Rendering** | `pbr-basic`, `shadows`, `skybox`, `post-fx`, `particles-gpu`, `instancing`, `debug-draw` | WGSL shaders, bind groups, offscreen render targets, GPU compute particle passes, and wireframe/bounding-box debug overlays. |
 | **Assets & Loaders** | `glb-loader`, `texture-loader`, `audio-loader`, `sprite-sheet` | Raw binary `.glb` parser (buffers, meshes, transforms), `createImageBitmap` texture uploads, and `AudioContext.decodeAudioData` pipelines. |
 | **Input & Camera** | `gamepad`, `pointer-lock`, `touch-sticks`, `camera-orbit`, `camera-fps`, `camera-follow` | Gamepad API polling with deadzones, Pointer Lock API, virtual touch joysticks, and view/projection matrix math. |
 | **Game Systems** | `ecs`, `state-machine`, `physics-aabb`, `raycast`, `spatial-hash`, `audio-spatial`, `save-local` | Lightweight Entity-Component-System, AABB/sphere collision, 3D/2D raycasting, spatial grid partitioning, Web Audio `PannerNode` 3D audio, and `localStorage`/`IndexedDB` saves. |
