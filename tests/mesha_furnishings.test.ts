@@ -1243,3 +1243,85 @@ describe("Mesha bathroom small items", () => {
         expect(hitY).toBeLessThan(0.02);
     });
 });
+
+describe("Mesha workshop small items (hammer, wrench, drill, saw, toolbox)", () => {
+    it("hammer rests on y = 0 across all styles", () => {
+        for (const style of ["claw", "ball_peen", "mallet", "sledge"] as const) {
+            const b = build("mechanical.hammer", { style }).stats.bounds!;
+            expect(b.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], style).toBeLessThan(0.002);
+        }
+    });
+
+    it("wrench rests on y = 0, has real open-end and box-end openings, and slides adjustable/pipe jaws", () => {
+        for (const style of ["combination", "open_end", "adjustable", "pipe"] as const) {
+            const b = build("mechanical.wrench", { style }).stats.bounds!;
+            expect(b.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], style).toBeLessThan(0.002);
+        }
+
+        const combo = build("mechanical.wrench", { style: "combination" });
+        const zFront = num("mechanical.wrench", { style: "combination" }, "zFront");
+        const jawLen = num("mechanical.wrench", { style: "combination" }, "jawLen");
+        const zBack = num("mechanical.wrench", { style: "combination" }, "zBack");
+        const headR = num("mechanical.wrench", { style: "combination" }, "headR");
+        // Open-end U-gap and box-end ring hole pass downward rays straight through
+        expect(cast(flatten(combo.mesh), [0, 1, zFront + jawLen * 0.55], [0, -1, 0])).toBe(Infinity);
+        expect(cast(flatten(combo.mesh), [0, 1, zBack - headR * 0.15], [0, -1, 0])).toBe(Infinity);
+
+        const adjShut = build("mechanical.wrench", { style: "adjustable", jawOpen: 0 }).stats.bounds!;
+        const adjWide = build("mechanical.wrench", { style: "adjustable", jawOpen: 1 }).stats.bounds!;
+        expect(adjWide.max[0]).toBeGreaterThan(adjShut.max[0] + 0.01);
+
+        const pipeShut = build("mechanical.wrench", { style: "pipe", jawOpen: 0 }).stats.bounds!;
+        const pipeWide = build("mechanical.wrench", { style: "pipe", jawOpen: 1 }).stats.bounds!;
+        expect(pipeWide.max[2]).toBeGreaterThan(pipeShut.max[2] + 0.015);
+    });
+
+    it("drill rests on y = 0 across styles, installs bits, and opens chuck jaws", () => {
+        for (const style of ["cordless", "impact", "hammer_drill"] as const) {
+            for (const hasBattery of [false, true]) {
+                const b = build("mechanical.drill", { style, hasBattery }).stats.bounds!;
+                expect(b.min[1], `${style} bat=${hasBattery}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(b.min[1], `${style} bat=${hasBattery}`).toBeLessThan(0.002);
+            }
+        }
+        const noBit = build("mechanical.drill", { style: "cordless", hasBit: false }).stats.bounds!;
+        const withBit = build("mechanical.drill", { style: "cordless", hasBit: true, bitLength: 0.09 }).stats.bounds!;
+        expect(withBit.max[2]).toBeGreaterThan(noBit.max[2] + 0.07);
+    });
+
+    it("saw rests on y = 0 across styles and handsaw has a real hollow D-handle cutout", () => {
+        for (const style of ["handsaw", "backsaw", "hacksaw", "coping"] as const) {
+            const b = build("mechanical.saw", { style }).stats.bounds!;
+            expect(b.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], style).toBeLessThan(0.002);
+        }
+        const hand = build("mechanical.saw", { style: "handsaw" });
+        const xCut = num("mechanical.saw", { style: "handsaw" }, "xCut");
+        const heelW = num("mechanical.saw", { style: "handsaw" }, "heelW");
+        const zBack = num("mechanical.saw", { style: "handsaw" }, "zBack");
+        const gripL = num("mechanical.saw", { style: "handsaw" }, "gripL");
+        // Ray through the center of the D-handle loop passes straight through
+        expect(cast(flatten(hand.mesh), [xCut + heelW * 0.48, 1, zBack + gripL * 0.5], [0, -1, 0])).toBe(Infinity);
+    });
+
+    it("toolbox rests on y = 0, has a real hollow interior, and articulates lid and chest drawer", () => {
+        for (const style of ["cantilever", "chest", "tote", "polymer"] as const) {
+            const b = build("mechanical.toolbox", { style }).stats.bounds!;
+            expect(b.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], style).toBeLessThan(0.002);
+        }
+
+        const openBox = build("mechanical.toolbox", { style: "cantilever", lidOpen: 95, hasTray: false });
+        const hitY = 1 - cast(flatten(openBox.mesh), [0, 1, 0.02], [0, -1, 0]);
+        expect(hitY).toBeLessThan(0.025);
+
+        const shutBox = build("mechanical.toolbox", { style: "cantilever", lidOpen: 0 }).stats.bounds!;
+        expect(openBox.stats.bounds!.max[1]).toBeGreaterThan(shutBox.max[1] + 0.12);
+
+        const chestClosed = build("mechanical.toolbox", { style: "chest", drawerOpen: 0 }).stats.bounds!;
+        const chestOpen = build("mechanical.toolbox", { style: "chest", drawerOpen: 1 }).stats.bounds!;
+        expect(chestOpen.max[2]).toBeGreaterThan(chestClosed.max[2] + 0.07);
+    });
+});

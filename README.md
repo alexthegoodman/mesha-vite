@@ -400,6 +400,21 @@ mechanical.pipe      Pipe, Elbow & Valve Kit [Mechanical] (22 params, 5 presets)
 mechanical.generator Power Generator [Mechanical] (16 params, 5 presets)
   Portable roll-cage, enclosed industrial, or fusion core power generator with exhaust stack, control panel, and hinged service bay.
 
+mechanical.hammer    Hammer [Mechanical] (13 params, 5 presets)
+  Claw hammer, ball-peen hammer, workshop mallet, or club sledge with contoured handle, grip sleeve, and overstrike collar.
+
+mechanical.wrench    Wrench [Mechanical] (13 params, 5 presets)
+  Combination, double open-end, adjustable crescent, or pipe wrench with real jaw openings and knurled adjustment hardware.
+
+mechanical.drill     Power Drill [Mechanical] (17 params, 5 presets)
+  Cordless drill/driver, impact driver, or hammer drill with battery pack, trigger, 3-jaw chuck, optional bit, and LED work light.
+
+mechanical.saw       Saw [Mechanical] (14 params, 5 presets)
+  Handsaw, brass-backed backsaw, tubular hacksaw, or coping saw with toothed blade, hollow grip handle, and tension hardware.
+
+mechanical.toolbox   Toolbox [Mechanical] (16 params, 5 presets)
+  Classic steel toolbox, portable drawer chest, open carpenter's tote, or rugged polymer case with hollow interior, hinged lid, and latches.
+
 equipment.coil_rifle Coil Rifle [Mechanical] (7 params, 4 presets)
   A magnetic coil rifle, carbine or pistol: receiver, barrel through glowing accelerator coils, stock, grip, magazine and a holographic sight. Held at the grip (origin), firing along +Z.
 

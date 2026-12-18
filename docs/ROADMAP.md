@@ -77,7 +77,7 @@ Soap dispensers, mirrors, towels, toothbrushes. (complete)
 
 Workshop
 
-Hammers, wrenches, drills, saws, toolboxes.
+Hammers, wrenches, drills, saws, toolboxes. (complete)
 
 Office
 
