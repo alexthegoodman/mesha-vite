@@ -1,14 +1,13 @@
-# Mesha
+# Mesha CLI + Studio
 
-Why use your precious tokens on recreating these models? I have created them for you, in procedural form for max personalization!
+With Mesha, you can procedurally generate endless 3D models according to your desired look and feel, as well as procedurally generate all kinds of game code, to get yourself started.
 
 You can test and try all the models here: https://mesha.indie-machine.com/
 
-Hand the CLI to your agent, so your agent can focus on gameplay mechanics and logic.
+Hand the CLI to your agent, or take the helm yourself!
 
-
-Due to the dozen(s) of adjustable parameters enabled on each model, there are millions of potential model variations available via Mesha.
-
+The `scaffold` command enables you to quickly create a WebGPU game, without relying on an outdated framework or clunky engine. Rather, you and your agent can easily edit all the code
+brought into the game. This means quick starts, fast prototyping, and less time / tokens spent on common functionality.
 
 ## Installation
 
@@ -16,6 +15,10 @@ Run directly with `npx`:
 
 ```bash
 npx mesha-cli list
+```
+
+```bash
+npx mesha-cli scaffold list
 ```
 
 Or install globally:
@@ -34,6 +37,7 @@ USAGE:
   mesha list [options]               List available library objects or scenes
   mesha inspect <id> [options]       Show parameters, ranges, presets, and rules
   mesha export [<id>] [options]      Export one or a batch of GLB models
+  mesha scaffold <subcmd> [options]  Scaffold modular WebGPU + WGSL game projects
 ```
 
 LIST OPTIONS:
@@ -88,6 +92,44 @@ EXAMPLES:
   mesha export furniture.table --range width=0.8..1.6:0.4 --range legStyle=tapered,turned --out ./out --json
   mesha export furniture.chair --vary 5 --amount 0.6 --seed 10 --out ./chairs
   mesha export --config ./batch.json --json
+```
+
+## Game Scaffolding (WebGPU + WGSL)
+
+Initialize zero-dependency TypeScript + Vite + WebGPU game projects and inject modular subsystems with automatic dependency resolution, seam wiring, and WGSL uniform alignment checks.
+
+```
+  mesha scaffold new <name> [options]       Create a new WebGPU + WGSL game project
+  mesha scaffold add <module...> [options]  Add modules and wire them into seams
+  mesha scaffold list [category] [options]  List available scaffold modules
+  mesha scaffold inspect [options]          Map active modules, seams, and uniforms
+  mesha scaffold check [options]            Validate seam integrity and WGSL uniform alignment
+```
+
+SCAFFOLD OPTIONS:
+```
+  --preset <blank|fps|third-person|top-down>  Starter module bundle for `new` (default: blank)
+  --loop <fixed|variable>                     Game loop mode for `new` (default: fixed)
+  --out <dir>                                 Target directory for `new` (default: ./<name>)
+  --root <dir>                                Project directory for add/inspect/check (default: .)
+  --explain <module>                          Show module API, uniforms, and seam hooks
+  --dry-run                                   Preview changes without writing files
+  --json                                      Output machine-readable JSON
+```
+
+EXAMPLES:
+```bash
+# List available scaffold modules or inspect a module before adding
+mesha scaffold list --json
+mesha scaffold --explain camera-fps
+
+# Create an FPS WebGPU starter project and add extra systems
+mesha scaffold new my-game --preset fps --loop fixed
+mesha scaffold add ecs glb-loader ui-hud inventory dialogue-system --root ./my-game
+
+# Inspect active seams/shaders and validate WGSL uniform buffer alignment
+mesha scaffold inspect --root ./my-game --json
+mesha scaffold check --root ./my-game
 ```
 
 ## PBR Materials

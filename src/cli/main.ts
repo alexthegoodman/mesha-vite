@@ -16,6 +16,7 @@ import {
     runExportJob,
 } from "./export";
 import { defaultMaterialsDir, listPbrMaterials } from "./pbr_materials";
+import { handleScaffoldCommand } from "./scaffold/cli";
 
 const HELP = `mesha - Procedural 3D model & scene GLB exporter
 
@@ -23,6 +24,7 @@ USAGE:
   mesha list [options]               List available library objects or scenes
   mesha inspect <id> [options]       Show parameters, ranges, presets, and rules
   mesha export [<id>] [options]      Export one or a batch of GLB models
+  mesha scaffold <subcmd> [options]  Scaffold modular WebGPU + WGSL game projects
 
 LIST OPTIONS:
   --category <cat>                   Filter objects by category
@@ -147,8 +149,13 @@ async function main() {
     const cmd = positional[0];
     const json = asBool(flags.json);
 
-    if (!cmd || flags.help) {
+    if (!cmd || (flags.help && cmd !== "scaffold")) {
         console.log(HELP);
+        return;
+    }
+
+    if (cmd === "scaffold") {
+        await handleScaffoldCommand(positional, flags);
         return;
     }
 
