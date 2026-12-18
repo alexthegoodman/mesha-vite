@@ -1074,3 +1074,108 @@ describe("Sailboat (transport.sailboat)", () => {
             .toBeLessThan(withCabin.mesh.parts.filter(p => p.region === "cabin").length);
     });
 });
+
+describe("Fishing Boat (transport.fishing_boat)", () => {
+    const evalBoat = (params: Record<string, number | string | boolean> = {}) => {
+        const def = lookupObject("transport.fishing_boat")!;
+        return evaluateObject(def, params, lookupObject);
+    };
+
+    it("rests its keel cleanly on y = 0 across all styles and propulsion modes", () => {
+        for (const style of ["trawler", "lobster", "skiff"]) {
+            for (const propulsion of ["inboard", "outboard", "twin_outboard"]) {
+                const e = evalBoat({ style, propulsion });
+                const b = e.stats.bounds!;
+                expect(b.min[1], `${style}/${propulsion}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(b.min[1], `${style}/${propulsion}`).toBeLessThanOrEqual(0.02);
+                expect(b.max[2], `${style}/${propulsion}`).toBeGreaterThan(2.5);
+                expect(b.min[2], `${style}/${propulsion}`).toBeLessThan(-2.5);
+            }
+        }
+    });
+
+    it("has a real recessed working deck well verified by downward raycast", () => {
+        const e = evalBoat({ style: "trawler", cargoStyle: "none", hasAFrame: false, rodCount: 0 });
+        const L = Number(e.params.length);
+        const sheerY = Number(e.params.draft) + Number(e.params.hullDepth);
+        const deckFloorY = Number(e.params.draft) + Number(e.params.hullDepth) * 0.48;
+        // Offset X slightly off centerline to miss the fish hold hatch lid on X=0
+        const zDeck = -L * 0.36;
+        const xDeck = 0.85;
+        const hitDist = rayHit(e.mesh, [xDeck, sheerY + 2.0, zDeck], [0, -1, 0]);
+        const hitY = sheerY + 2.0 - hitDist;
+        expect(hitY).toBeLessThan(sheerY - 0.35);
+        expect(hitY).toBeGreaterThanOrEqual(deckFloorY - 0.02);
+    });
+
+    it("has a real hollow wheelhouse interior behind its glazed window bays", () => {
+        const e = evalBoat({ style: "trawler", hasMast: false, hasAFrame: false, hasFenders: false, cargoStyle: "none" });
+        const def = lookupObject("transport.fishing_boat")!;
+        const cabZ = Number(evaluateExpression(def, e.params, String(def.derived!.cabZ)));
+        const cabW = Number(evaluateExpression(def, e.params, String(def.derived!.cabW)));
+        const cabSillY = Number(evaluateExpression(def, e.params, String(def.derived!.cabSillY)));
+        const cabWinH = Number(evaluateExpression(def, e.params, String(def.derived!.cabWinH)));
+        const midWinY = cabSillY + cabWinH * 0.55;
+        // Remove glazing to confirm the solid shell really has open window bays looking into a hollow interior
+        const solidOnly: Mesh = { parts: e.mesh.parts.filter(p => p.region !== "glass") };
+        const hitX = rayHit(solidOnly, [cabW + 2.0, midWinY, cabZ + 0.35], [-1, 0, 0]);
+        // Must pass right past the starboard outer wall (at x = +cabW/2) all the way across the hollow bay
+        expect(cabW + 2.0 - hitX).toBeLessThan(cabW * 0.2);
+    });
+
+    it("articulates outriggers and toggles gear, cargo, and propulsion cleanly", () => {
+        const stowed = evalBoat({ style: "trawler", hasOutriggers: true, outriggerAngle: 5 });
+        const deployed = evalBoat({ style: "trawler", hasOutriggers: true, outriggerAngle: 65 });
+        expect(deployed.stats.bounds!.max[0]).toBeGreaterThan(stowed.stats.bounds!.max[0] + 1.2);
+
+        const noGear = evalBoat({ style: "trawler", hasAFrame: false, hasMast: false, hasLifebuoy: false, cargoStyle: "none", rodCount: 0 });
+        expect(noGear.mesh.parts.filter(p => p.region === "cargo")).toHaveLength(0);
+        expect(noGear.mesh.parts.filter(p => p.region === "buoy")).toHaveLength(0);
+
+        const twin = evalBoat({ style: "skiff", propulsion: "twin_outboard", hasCanopy: true, cargoStyle: "cooler" });
+        expect(twin.violations).toHaveLength(0);
+        expect(twin.mesh.parts.filter(p => p.region === "bronze").length).toBeGreaterThan(0);
+
+        const lobster = evalBoat({ style: "lobster", hasDavit: true, cargoStyle: "traps", cargoCount: 4 });
+        expect(lobster.violations).toHaveLength(0);
+        expect(lobster.mesh.parts.filter(p => p.region === "cargo").length).toBeGreaterThan(0);
+    });
+});
+
+describe("Marine Dock (architecture.dock)", () => {
+    const evalDock = (params: Record<string, number | string | boolean> = {}) => {
+        const def = lookupObject("architecture.dock")!;
+        return evaluateObject(def, params, lookupObject);
+    };
+
+    it("rests pilings or pontoons cleanly on y = 0 across all layouts and foundations", () => {
+        for (const style of ["straight", "tee", "ell", "finger"]) {
+            for (const foundation of ["piling", "floating"]) {
+                const e = evalDock({ style, foundation });
+                const b = e.stats.bounds!;
+                expect(b.min[1], `${style}/${foundation}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(b.min[1], `${style}/${foundation}`).toBeLessThanOrEqual(0.02);
+            }
+        }
+    });
+
+    it("has walkable deck planks at deckHeight verified by downward raycast", () => {
+        const e = evalDock({ style: "tee", deckHeight: 1.85, railStyle: "none", hasShelter: false, hasDockBox: false, hasBench: false });
+        const hitDist = rayHit(e.mesh, [0, 4.0, -1.5], [0, -1, 0]);
+        const hitY = 4.0 - hitDist;
+        expect(hitY).toBeCloseTo(1.85, 1);
+    });
+
+    it("toggles wing geometry, finger slips, shelter, lighting, and shore ramp cleanly", () => {
+        const bare = evalDock({ style: "straight", lighting: "none", hasShelter: false, hasRamp: false, hasLifeRing: false, hasDockBox: false, hasBench: false });
+        const full = evalDock({ style: "straight", lighting: "lantern", hasShelter: true, hasRamp: true, hasLifeRing: true, hasDockBox: true, hasBench: true });
+        expect(full.stats.bounds!.min[2]).toBeLessThan(bare.stats.bounds!.min[2] - 2.0);
+        expect(full.stats.bounds!.max[1]).toBeGreaterThan(bare.stats.bounds!.max[1] + 0.5);
+        expect(full.mesh.parts.filter(p => p.region === "lampAmber").length).toBeGreaterThan(0);
+        expect(bare.mesh.parts.filter(p => p.region === "lampAmber")).toHaveLength(0);
+
+        const finger = evalDock({ style: "finger", slipCount: 3, fingerLength: 4.5 });
+        expect(finger.violations).toHaveLength(0);
+        expect(finger.stats.bounds!.max[0]).toBeGreaterThan(4.5);
+    });
+});

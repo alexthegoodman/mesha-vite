@@ -12,13 +12,13 @@ A. Musical instruments
 B. Marine transportation
 
 - transport.submarine
-- transport.sailboat
+- transport.sailboat (complete)
 - transport.yacht
 - transport.cargo_ship
-- transport.fishing_boat
+- transport.fishing_boat (complete)
 - transport.speedboat
 - transport.aircraft_carrier
-- lakeside or oceanside dock
+- architecture.dock (complete)
 - life jackets
 - inflatable tubes
 - jetski

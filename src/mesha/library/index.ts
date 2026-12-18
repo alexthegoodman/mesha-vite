@@ -51,6 +51,7 @@ import tractorDef from "./tractor";
 import forkliftDef from "./forklift";
 import excavatorDef from "./excavator";
 import { sailboatDef } from "./sailboat";
+import fishingBoatDef from "./fishing_boat";
 import cityBlockDef from "./city_block";
 import treeDef from "./tree";
 import coniferDef from "./conifer";
@@ -78,6 +79,7 @@ import sofa from "./sofa";
 import bed from "./bed";
 import fence from "./fence";
 import stair from "./stair";
+import dockDef from "./dock";
 import streetlight from "./streetlight";
 import trafficLightDef from "./traffic_light";
 import hydrant from "./hydrant";
@@ -112,7 +114,7 @@ import drill from "./drill";
 import saw from "./saw";
 import toolbox from "./toolbox";
 
-export const LIBRARY: ObjectDef[] = [humanDef, combatArmor, wardenGarb, officeChair, table, resoluteDeskDef, cabinet, chair, sofa, bed, shelving, workbench, bottle, mug, dish, book, crate, tableLamp, coffeeMaker, toaster, kettle, cookware, utensils, desktopComputer, laptop, deskOrganizer, keyboard, notebook, pen, stapler, refrigerator, stove, toilet, sink, bathtub, soapDispenser, mirror, towel, toothbrush, pottedPlantDef, paintingDef, grandPiano, guitar, drumKit, domeBuilding, rustDome, houseDef, whiteHouseDef, ovalOfficeDef, barnDef, grainSiloDef, waterTowerDef, windmillDef, ruin, caveDwelling, riverShrine, habLodgeDef, wastelandDepotDef, arcaneEmporiumDef, cityBlockDef, streetCarDef, tractorDef, forkliftDef, excavatorDef, sailboatDef, wreckCar, gunship, container, streetlight, trafficLightDef, hydrant, trashBin, bench, utilityPole, barrel, barricade, highwaySection, vendingMachine, arcadeCabinet, phoneBooth, wastelandGround, windowDef, doorDef, facadeDef, fence, stair, gear, bolt, pipe, generator, hammer, wrench, drill, saw, toolbox, coilRifleDef, meleeWeaponDef, treeDef, coniferDef, palmDef, fernDef, shrubDef, grassDef, cropDef, flowersDef, rock, crystalCluster, skywing, behemoth, leg, rockPiece, caster, handle, hinge];
+export const LIBRARY: ObjectDef[] = [humanDef, combatArmor, wardenGarb, officeChair, table, resoluteDeskDef, cabinet, chair, sofa, bed, shelving, workbench, bottle, mug, dish, book, crate, tableLamp, coffeeMaker, toaster, kettle, cookware, utensils, desktopComputer, laptop, deskOrganizer, keyboard, notebook, pen, stapler, refrigerator, stove, toilet, sink, bathtub, soapDispenser, mirror, towel, toothbrush, pottedPlantDef, paintingDef, grandPiano, guitar, drumKit, domeBuilding, rustDome, houseDef, whiteHouseDef, ovalOfficeDef, barnDef, grainSiloDef, waterTowerDef, windmillDef, ruin, caveDwelling, riverShrine, habLodgeDef, wastelandDepotDef, arcaneEmporiumDef, cityBlockDef, streetCarDef, tractorDef, forkliftDef, excavatorDef, sailboatDef, fishingBoatDef, wreckCar, gunship, container, streetlight, trafficLightDef, hydrant, trashBin, bench, utilityPole, barrel, barricade, highwaySection, vendingMachine, arcadeCabinet, phoneBooth, wastelandGround, windowDef, doorDef, facadeDef, fence, stair, dockDef, gear, bolt, pipe, generator, hammer, wrench, drill, saw, toolbox, coilRifleDef, meleeWeaponDef, treeDef, coniferDef, palmDef, fernDef, shrubDef, grassDef, cropDef, flowersDef, rock, crystalCluster, skywing, behemoth, leg, rockPiece, caster, handle, hinge];
 
 const BY_ID = new Map(LIBRARY.map(d => [d.id, d]));
 

@@ -367,6 +367,9 @@ transport.excavator  Excavator [Transport] (17 params, 5 presets)
 transport.sailboat   Sailboat [Transport] (22 params, 4 presets)
   A sloop-rigged sailboat with sculpted hull, recessed cockpit, cabin coachroof with portlights, keel and rudder, mast with spreaders and standing rigging, and billowing mainsail and jib.
 
+transport.fishing_boat Fishing Boat [Transport] (30 params, 5 presets)
+  A fishing trawler, lobster boat, or open center-console skiff with flared hull, hollow recessed working deck, glazed wheelhouse with interior helm, propulsion, mast and radar, stern gantry or davit, deck cargo, fenders, and rods.
+
 transport.wreck_car  Wrecked Car [Transport] (19 params, 5 presets)
   A rusting car hulk: sedan, hatchback, pickup or van, with flat or missing wheels that tip it over, smashed glass, a sprung hood, a salvaged door and junk on the roof. It can be burnt out.
 
@@ -429,6 +432,9 @@ architecture.fence   Fence, Gate & Railing [Architecture] (20 params, 6 presets)
 
 architecture.stair   Stair, Ramp & Landing [Architecture] (19 params, 6 presets)
   Straight, landing and L-shaped stairs and accessible ramps, with handrails.
+
+architecture.dock    Marine Dock [Architecture] (28 params, 5 presets)
+  A lakeside or oceanside dock with straight, T-head, L-wing, or finger-slip layouts, timber pilings with cross-bracing or floating pontoons, individual plank decking, mooring cleats, rope wraps, bumpers, swim ladder, dock box, bench, lighting, optional gangway ramp, and pier-head shelter.
 
 mechanical.gear      Gear [Mechanical] (14 params, 3 presets)
   Spur gear with solid, spoked or drilled web and a hub.
