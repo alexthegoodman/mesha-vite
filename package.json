@@ -40,6 +40,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@babylonjs/core": "^9.39.0",
+    "@babylonjs/loaders": "^9.39.0",
     "@phosphor-icons/web": "^2.1.2",
     "@types/node": "^26.6.6",
     "@webgpu/types": "^0.1.74",
@@ -51,9 +53,5 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "webgpu": "^0.6.2"
-  },
-  "dependencies": {
-    "@babylonjs/core": "^9.39.0",
-    "@babylonjs/loaders": "^9.39.0"
   }
 }
