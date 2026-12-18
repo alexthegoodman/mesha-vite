@@ -235,6 +235,18 @@ household.sink       Bathroom Sink [Household] (16 params, 5 presets)
 household.bathtub    Bathtub [Household] (12 params, 5 presets)
   Freestanding, clawfoot, or alcove bathtub with hollow basin, drain, bathwater, faucet and handheld shower.
 
+household.soap_dispenser Soap Dispenser [Household] (17 params, 5 presets)
+  Countertop pump, square, apothecary, or touchless soap dispenser with optional liquid, label, and tray.
+
+household.mirror     Mirror [Household] (15 params, 4 presets)
+  Wall-mounted rectangular, arched, or round bathroom mirror, or a tilting countertop vanity mirror.
+
+household.towel      Towel [Household] (12 params, 4 presets)
+  Folded towel stack, rolled spa towels, or hanging towel on a wall bar or ring.
+
+household.toothbrush Toothbrush [Household] (14 params, 4 presets)
+  Manual, bamboo, or electric toothbrush with tufted bristles, optional charging dock, or tumbler cup.
+
 household.potted_plant Potted Plant [Household] (12 params, 6 presets)
   A houseplant in a terracotta, glazed or concrete pot: fern, parlour palm, succulent, snake plant, topiary or tulips.
 

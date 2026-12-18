@@ -1183,3 +1183,63 @@ describe("Kitchen small items (toaster, kettle, cookware, utensils)", () => {
         expect(hitCenterSlot).toBe(Infinity);
     });
 });
+
+describe("Mesha bathroom small items", () => {
+    it("soap dispenser rests on y = 0 across styles, depresses pump, and scales liquid", () => {
+        for (const style of ["pump", "square", "apothecary", "automatic"] as const) {
+            for (const hasTray of [false, true]) {
+                const b = build("household.soap_dispenser", { style, hasTray }).stats.bounds!;
+                expect(b.min[1], `${style} tray=${hasTray}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(b.min[1], `${style} tray=${hasTray}`).toBeLessThan(0.002);
+            }
+        }
+        const unpressed = build("household.soap_dispenser", { style: "pump", pumpPress: 0 });
+        const pressed = build("household.soap_dispenser", { style: "pump", pumpPress: 1 });
+        expect(regionBounds(unpressed.mesh, "pump")!.max[1]).toBeGreaterThan(regionBounds(pressed.mesh, "pump")!.max[1] + 0.008);
+
+        const low = build("household.soap_dispenser", { hasLiquid: true, liquidLevel: 0.25 });
+        const high = build("household.soap_dispenser", { hasLiquid: true, liquidLevel: 0.85 });
+        expect(regionBounds(high.mesh, "liquid")!.max[1]).toBeGreaterThan(regionBounds(low.mesh, "liquid")!.max[1] + 0.04);
+    });
+
+    it("mirror mounts flush at z = 0 for wall styles and rests on y = 0 for vanity", () => {
+        for (const style of ["rectangular", "arched", "round"] as const) {
+            const b = build("household.mirror", { style }).stats.bounds!;
+            expect(b.min[2], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.min[1], style).toBeGreaterThanOrEqual(-1e-4);
+            expect(b.max[2], style).toBeGreaterThan(0.015);
+        }
+        const vanity = build("household.mirror", { style: "vanity" }).stats.bounds!;
+        expect(vanity.min[1]).toBeGreaterThanOrEqual(-1e-4);
+        expect(vanity.min[1]).toBeLessThan(0.002);
+    });
+
+    it("towel rests on y = 0 across poses and rolled towels have a hollow core", () => {
+        for (const values of [{ pose: "folded", count: 3 }, { pose: "rolled", count: 3 }, { pose: "hanging", mountStyle: "bar" }, { pose: "hanging", mountStyle: "ring" }]) {
+            const b = build("household.towel", values).stats.bounds!;
+            expect(b.min[1], JSON.stringify(values)).toBeGreaterThanOrEqual(-1e-4);
+        }
+        const singleRoll = build("household.towel", { pose: "rolled", count: 1 });
+        const rollR = num("household.towel", { pose: "rolled", count: 1 }, "rollR");
+        // Ray through the center of the roll passes straight through the hollow core
+        expect(cast(flatten(singleRoll.mesh), [0, rollR, 2], [0, 0, -1])).toBe(Infinity);
+
+        const twoRolls = build("household.towel", { pose: "rolled", count: 2 }).stats.bounds!;
+        const threeRolls = build("household.towel", { pose: "rolled", count: 3 }).stats.bounds!;
+        expect(threeRolls.max[1]).toBeGreaterThan(twoRolls.max[1] + rollR * 0.5);
+    });
+
+    it("toothbrush rests on y = 0 across styles/poses and cup pose has a real hollow tumbler", () => {
+        for (const style of ["manual", "bamboo", "electric"] as const) {
+            for (const pose of ["lying", "upright", "cup"] as const) {
+                const b = build("household.toothbrush", { style, pose }).stats.bounds!;
+                expect(b.min[1], `${style}/${pose}`).toBeGreaterThanOrEqual(-1e-4);
+                expect(b.min[1], `${style}/${pose}`).toBeLessThan(0.002);
+            }
+        }
+        const inCup = build("household.toothbrush", { style: "manual", pose: "cup" });
+        // Downward ray inside the cup (off-center from the brush) hits the interior cup floor (~0.006), not the 0.098m rim
+        const hitY = 1 - cast(flatten(inCup.mesh), [0.02, 1, 0.015], [0, -1, 0]);
+        expect(hitY).toBeLessThan(0.02);
+    });
+});

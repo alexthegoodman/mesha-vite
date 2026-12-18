@@ -73,7 +73,7 @@ Utensils, cookware, toaster, kettle, pots, pans. (complete)
 
 Bathroom
 
-Soap dispensers, mirrors, towels, toothbrushes.
+Soap dispensers, mirrors, towels, toothbrushes. (complete)
 
 Workshop
 
