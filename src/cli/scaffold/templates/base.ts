@@ -242,7 +242,7 @@ export async function createWebGPUContext(canvas: HTMLCanvasElement): Promise<We
             return canvas.width / Math.max(1, canvas.height);
         },
         setCamera(eye: V3, target: V3, fovRad = Math.PI / 3) {
-            const proj: M4 = perspective(fovRad, ctx.aspect, 0.1, 500);
+            const proj: M4 = perspective(fovRad, ctx.aspect, 0.1, 2000);
             const view: M4 = lookAt(eye, target);
             const vp = mul4(proj, view);
             cameraData.set(vp, 0);

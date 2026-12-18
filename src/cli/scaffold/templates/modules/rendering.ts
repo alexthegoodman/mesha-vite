@@ -519,8 +519,10 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     let v = normalize(camera.eyePos.xyz - i.worldPos);
     let h = normalize(l + v);
     let ndotl = max(dot(n, l), 0.0);
-    let spec = pow(max(dot(n, h), 0.0), 28.0) * 0.22;
-    let lit = i.color.rgb * (light.ambientColor.rgb + vec3<f32>(0.85 * ndotl)) + vec3<f32>(spec);
+    let hemi = mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.68, 0.72, 0.78), n.y * 0.5 + 0.5);
+    let rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.18;
+    let spec = pow(max(dot(n, h), 0.0), 32.0) * 0.24;
+    let lit = i.color.rgb * (light.ambientColor.rgb * 0.5 + hemi * 0.65 + vec3<f32>(0.72 * ndotl)) + vec3<f32>(spec + rim);
     return vec4<f32>(lit, i.color.a);
 }
 `,
@@ -849,6 +851,7 @@ export function createInstancedPass(gpu: WebGPUContext): InstancedPass {
         publicApi: [
             "createTerrainPlane(gpu, options?)",
             "TerrainPlane.updateColors(colorFn)",
+            "TerrainPlane.setTexture(width, height, rgba)",
             "TerrainPlane.heightAt(x, z)",
             "TerrainPlane.draw(pass)",
             "TerrainPlane.dispose()",
@@ -880,17 +883,21 @@ struct TerrainUniforms {
 
 @group(0) @binding(0) var<uniform> camera: CameraUniforms;
 @group(1) @binding(0) var<uniform> terrain: TerrainUniforms;
+@group(1) @binding(1) var overlaySampler: sampler;
+@group(1) @binding(2) var overlayTex: texture_2d<f32>;
 
 struct VIn {
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) color: vec3<f32>,
+    @location(3) uv: vec2<f32>,
 };
 
 struct VOut {
     @builtin(position) clipPos: vec4<f32>,
     @location(0) worldNormal: vec3<f32>,
     @location(1) color: vec3<f32>,
+    @location(2) uv: vec2<f32>,
 };
 
 @vertex
@@ -899,6 +906,7 @@ fn vs(i: VIn) -> VOut {
     o.clipPos = camera.viewProj * vec4<f32>(i.pos, 1.0);
     o.worldNormal = i.normal;
     o.color = i.color;
+    o.uv = i.uv;
     return o;
 }
 
@@ -908,7 +916,10 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     let l = normalize(terrain.sunDir.xyz);
     let ndotl = max(dot(n, l), 0.0);
     let ambient = terrain.params.x;
-    let lit = i.color * (ambient + (1.0 - ambient) * ndotl);
+    let useTex = terrain.params.y;
+    let texCol = textureSample(overlayTex, overlaySampler, i.uv).rgb;
+    let base = mix(i.color, texCol, useTex);
+    let lit = base * (ambient + (1.0 - ambient) * ndotl);
     return vec4<f32>(lit, 1.0);
 }
 `,
@@ -935,6 +946,7 @@ export interface TerrainPlane {
     readonly depth: number;
     heightAt(x: number, z: number): number;
     updateColors(colorFn: (x: number, z: number, height: number) => [number, number, number]): void;
+    setTexture(texWidth: number, texHeight: number, rgba: Uint8Array<ArrayBuffer>): void;
     draw(pass: GPURenderPassEncoder): void;
     dispose(): void;
 }
@@ -952,7 +964,8 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
     const rows = segZ + 1;
     const vertCount = cols * rows;
     const heights = new Float32Array(vertCount);
-    const vertices = new Float32Array(vertCount * 9);
+    const STRIDE_FLOATS = 11; // pos(3) + normal(3) + color(3) + uv(2)
+    const vertices = new Float32Array(vertCount * STRIDE_FLOATS);
     const indices = new Uint32Array(segX * segZ * 6);
 
     const stepX = width / segX;
@@ -960,12 +973,14 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
 
     for (let r = 0; r < rows; r++) {
         const z = -depth / 2 + r * stepZ;
+        const v = r / segZ;
         for (let c = 0; c < cols; c++) {
             const x = -width / 2 + c * stepX;
+            const u = c / segX;
             const i = r * cols + c;
             const h = heightFn(x, z);
             heights[i] = h;
-            const o = i * 9;
+            const o = i * STRIDE_FLOATS;
             vertices[o] = x;
             vertices[o + 1] = h;
             vertices[o + 2] = z;
@@ -973,6 +988,8 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
             vertices[o + 6] = col[0];
             vertices[o + 7] = col[1];
             vertices[o + 8] = col[2];
+            vertices[o + 9] = u;
+            vertices[o + 10] = v;
         }
     }
 
@@ -985,7 +1002,7 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
             const nx = (hL - hR) / (2 * stepX);
             const nz = (hD - hU) / (2 * stepZ);
             const len = Math.hypot(nx, 1, nz) || 1;
-            const o = (r * cols + c) * 9;
+            const o = (r * cols + c) * STRIDE_FLOATS;
             vertices[o + 3] = nx / len;
             vertices[o + 4] = 1 / len;
             vertices[o + 5] = nz / len;
@@ -1027,13 +1044,44 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
     });
     device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
+    const sampler = device.createSampler({
+        magFilter: "linear",
+        minFilter: "linear",
+        addressModeU: "clamp-to-edge",
+        addressModeV: "clamp-to-edge",
+    });
+
+    let overlayTexture = device.createTexture({
+        size: [1, 1],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture(
+        { texture: overlayTexture },
+        new Uint8Array([255, 255, 255, 255]),
+        { bytesPerRow: 4 },
+        [1, 1],
+    );
+    let texW = 1;
+    let texH = 1;
+
     const groupLayout = device.createBindGroupLayout({
-        entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } }],
+        entries: [
+            { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+            { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+            { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+        ],
     });
-    const bindGroup = device.createBindGroup({
-        layout: groupLayout,
-        entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
-    });
+    const buildBindGroup = () =>
+        device.createBindGroup({
+            layout: groupLayout,
+            entries: [
+                { binding: 0, resource: { buffer: uniformBuffer } },
+                { binding: 1, resource: sampler },
+                { binding: 2, resource: overlayTexture.createView() },
+            ],
+        });
+    let bindGroup = buildBindGroup();
 
     const module = device.createShaderModule({ code: shaderCode });
     const pipeline = device.createRenderPipeline({
@@ -1043,11 +1091,12 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
             entryPoint: "vs",
             buffers: [
                 {
-                    arrayStride: 36,
+                    arrayStride: STRIDE_FLOATS * 4,
                     attributes: [
                         { shaderLocation: 0, offset: 0, format: "float32x3" },
                         { shaderLocation: 1, offset: 12, format: "float32x3" },
                         { shaderLocation: 2, offset: 24, format: "float32x3" },
+                        { shaderLocation: 3, offset: 36, format: "float32x2" },
                     ],
                 },
             ],
@@ -1068,13 +1117,34 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
                     const x = -width / 2 + c * stepX;
                     const i = r * cols + c;
                     const col = nextColorFn(x, z, heights[i]);
-                    const o = i * 9;
+                    const o = i * STRIDE_FLOATS;
                     vertices[o + 6] = col[0];
                     vertices[o + 7] = col[1];
                     vertices[o + 8] = col[2];
                 }
             }
             device.queue.writeBuffer(vertexBuffer, 0, vertices);
+        },
+        setTexture(nextW, nextH, rgba) {
+            if (nextW !== texW || nextH !== texH) {
+                overlayTexture.destroy();
+                overlayTexture = device.createTexture({
+                    size: [nextW, nextH],
+                    format: "rgba8unorm",
+                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+                });
+                texW = nextW;
+                texH = nextH;
+                bindGroup = buildBindGroup();
+            }
+            device.queue.writeTexture(
+                { texture: overlayTexture },
+                rgba,
+                { bytesPerRow: nextW * 4 },
+                [nextW, nextH],
+            );
+            uniformData[5] = 1.0;
+            device.queue.writeBuffer(uniformBuffer, 0, uniformData);
         },
         draw(pass) {
             pass.setPipeline(pipeline);
@@ -1085,6 +1155,7 @@ export function createTerrainPlane(gpu: WebGPUContext, options: TerrainPlaneOpti
             pass.drawIndexed(indices.length);
         },
         dispose() {
+            overlayTexture.destroy();
             vertexBuffer.destroy();
             indexBuffer.destroy();
             uniformBuffer.destroy();

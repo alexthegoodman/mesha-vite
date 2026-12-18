@@ -6,7 +6,7 @@ export const ASSET_MODULES: ScaffoldModuleDef[] = [
         category: "Assets & Loaders",
         description: "Zero-dependency binary .glb parser for Mesha-exported models.",
         dependencies: [],
-        publicApi: ["parseGlb(buffer: ArrayBuffer)", "loadGlb(url: string)"],
+        publicApi: ["parseGlb(buffer: ArrayBuffer)", "loadGlb(url: string)", "normalizeGlb(glb, options?)"],
         uniforms: [],
         files: [
             {
@@ -95,6 +95,65 @@ export async function loadGlb(url: string): Promise<ParsedGlb> {
     const res = await fetch(url);
     if (!res.ok) throw new Error(\`Failed to fetch GLB '\${url}': \${res.status}\`);
     return parseGlb(await res.arrayBuffer());
+}
+
+export interface NormalizeGlbOptions {
+    /** Target size for the reference axis (default 1.0). */
+    targetSize?: number;
+    /** "xz" normalizes by max(width, depth); "max" normalizes by max(width, height, depth); "y" by height. */
+    fit?: "xz" | "max" | "y";
+    /** Shift bottom of model to y = 0 (default true). */
+    groundY?: boolean;
+}
+
+/** Centers a GLB on X/Z, optionally grounds minY to 0, and uniformly scales it to a predictable size. */
+export function normalizeGlb(glb: ParsedGlb, options: NormalizeGlbOptions = {}): ParsedGlb {
+    const targetSize = options.targetSize ?? 1.0;
+    const fit = options.fit ?? "max";
+    const groundY = options.groundY ?? true;
+
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const prim of glb.primitives) {
+        const p = prim.positions;
+        for (let i = 0; i + 2 < p.length; i += 3) {
+            const x = p[i], y = p[i + 1], z = p[i + 2];
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            if (z < minZ) minZ = z;
+            if (z > maxZ) maxZ = z;
+        }
+    }
+    if (!Number.isFinite(minX)) return glb;
+
+    const sx = maxX - minX;
+    const sy = maxY - minY;
+    const sz = maxZ - minZ;
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const ref = fit === "xz" ? Math.max(sx, sz) : fit === "y" ? sy : Math.max(sx, sy, sz);
+    const scale = ref > 1e-6 ? targetSize / ref : 1;
+    const oy = groundY ? minY : (minY + maxY) * 0.5;
+
+    const primitives: ParsedGlbPrimitive[] = glb.primitives.map(prim => {
+        const src = prim.positions;
+        const pos = new Float32Array(src.length);
+        for (let i = 0; i + 2 < src.length; i += 3) {
+            pos[i] = (src[i] - cx) * scale;
+            pos[i + 1] = (src[i + 1] - oy) * scale;
+            pos[i + 2] = (src[i + 2] - cz) * scale;
+        }
+        return {
+            positions: pos,
+            normals: prim.normals ? new Float32Array(prim.normals) : null,
+            uvs: prim.uvs ? new Float32Array(prim.uvs) : null,
+            indices: prim.indices,
+        };
+    });
+
+    return { json: glb.json, primitives };
 }
 `,
             },

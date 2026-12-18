@@ -530,7 +530,7 @@ export function createTopDownCamera(
     options: TopDownCameraOptions = {},
 ): TopDownCamera {
     const minDist = options.minDistance ?? 12;
-    const maxDist = options.maxDistance ?? 160;
+    const maxDist = options.maxDistance ?? 300;
     const fovRad = options.fovRad ?? Math.PI / 3;
     const panSpeed = options.panSpeed ?? 1.1;
     const bounds = options.bounds ?? { minX: -120, maxX: 120, minZ: -120, maxZ: 120 };
@@ -544,7 +544,7 @@ export function createTopDownCamera(
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
-    let lastViewProj: M4 = mul4(perspective(fovRad, 16 / 9, 0.1, 500), lookAt([0, 40, 30], [0, 0, 0]));
+    let lastViewProj: M4 = mul4(perspective(fovRad, 16 / 9, 0.1, 2000), lookAt([0, 40, 30], [0, 0, 0]));
     let lastEye: V3 = [0, 40, 30];
 
     const clampTarget = () => {
@@ -611,7 +611,7 @@ export function createTopDownCamera(
             ];
             const target: V3 = [targetX, 0, targetZ];
             lastEye = eye;
-            lastViewProj = mul4(perspective(fovRad, gpu.aspect, 0.1, 500), lookAt(eye, target));
+            lastViewProj = mul4(perspective(fovRad, gpu.aspect, 0.1, 2000), lookAt(eye, target));
             gpu.setCamera(eye, target, fovRad);
         },
         setTarget(x, z) {
