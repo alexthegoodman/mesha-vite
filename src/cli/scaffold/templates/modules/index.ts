@@ -1,4 +1,5 @@
 import type { ScaffoldModuleDef } from "../../types";
+import { AI_MODULES } from "./ai";
 import { ASSET_MODULES } from "./assets";
 import { CORE_MODULES } from "./core";
 import { INPUT_CAMERA_MODULES } from "./input_camera";
@@ -14,5 +15,6 @@ export const STARTER_MODULES: ScaffoldModuleDef[] = [
     ...CORE_MODULES,
     ...STRATEGY_MODULES,
     ...SYSTEM_MODULES,
+    ...AI_MODULES,
     ...UI_MODULES,
 ];
