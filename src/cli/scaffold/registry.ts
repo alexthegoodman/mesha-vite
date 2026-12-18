@@ -1,5 +1,5 @@
 import type { ScaffoldModuleDef, ScaffoldPreset } from "./types";
-import { STARTER_MODULES } from "./templates/modules";
+import { STARTER_MODULES } from "./templates/modules/index";
 
 const MODULE_MAP = new Map<string, ScaffoldModuleDef>(STARTER_MODULES.map(m => [m.id, m]));
 
@@ -7,7 +7,7 @@ export const PRESET_MODULES: Record<ScaffoldPreset, string[]> = {
     blank: [],
     fps: ["camera-fps", "pbr-basic", "debug-draw", "perf-stats"],
     "third-person": ["camera-orbit", "pbr-basic", "debug-draw", "perf-stats"],
-    "top-down": ["camera-orbit", "pbr-basic", "ecs", "perf-stats"],
+    "top-down": ["camera-topdown", "instancing", "ecs", "perf-stats"],
 };
 
 export function listScaffoldModules(category?: string): ScaffoldModuleDef[] {

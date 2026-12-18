@@ -389,6 +389,13 @@ export function createGame(gpu: WebGPUContext): GameInstance {
 }
 `;
 
+    const viteEnvDts = `/// <reference types="vite/client" />
+declare module "*.wgsl?raw" {
+    const code: string;
+    export default code;
+}
+`;
+
     const mainTs = `import { createWebGPUContext } from "./core/context";
 import { startLoop } from "./core/loop";
 import { createGame } from "./game";
@@ -427,6 +434,7 @@ boot().catch(err => {
         { path: "src/core/loop.ts", content: loopTs },
         { path: "src/shaders/camera.wgsl", content: cameraWgsl },
         { path: "src/game.ts", content: gameTs },
+        { path: "src/vite-env.d.ts", content: viteEnvDts },
         { path: "src/main.ts", content: mainTs },
     ];
 }
