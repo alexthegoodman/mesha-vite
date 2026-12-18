@@ -16,6 +16,7 @@ import {
     runExportJob,
 } from "./export";
 import { defaultMaterialsDir, listPbrMaterials } from "./pbr_materials";
+import { handleNpcCommand } from "./npc";
 import { handleScaffoldCommand } from "./scaffold/cli";
 
 const HELP = `mesha - Procedural 3D model & scene GLB exporter
@@ -24,6 +25,7 @@ USAGE:
   mesha list [options]               List available library objects or scenes
   mesha inspect <id> [options]       Show parameters, ranges, presets, and rules
   mesha export [<id>] [options]      Export one or a batch of GLB models
+  mesha npc <subcmd> [options]       Compile WIR 0.2 NPC AI programs (.npc / .wir)
   mesha scaffold <subcmd> [options]  Scaffold modular WebGPU + WGSL game projects
 
 LIST OPTIONS:
@@ -89,6 +91,16 @@ function parseArgs(argv: string[]) {
             flags.help = true;
             continue;
         }
+        if (a === "-o") {
+            const next = argv[i + 1];
+            if (next !== undefined && !next.startsWith("-")) {
+                pushFlag("o", next);
+                i++;
+            } else {
+                pushFlag("o", true);
+            }
+            continue;
+        }
         if (a.startsWith("--")) {
             const eq = a.indexOf("=");
             if (eq !== -1) {
@@ -149,8 +161,13 @@ async function main() {
     const cmd = positional[0];
     const json = asBool(flags.json);
 
-    if (!cmd || (flags.help && cmd !== "scaffold")) {
+    if (!cmd || (flags.help && cmd !== "scaffold" && cmd !== "npc")) {
         console.log(HELP);
+        return;
+    }
+
+    if (cmd === "npc") {
+        await handleNpcCommand(positional, flags);
         return;
     }
 

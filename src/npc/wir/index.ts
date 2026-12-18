@@ -1,0 +1,36 @@
+export { WirError } from "./error";
+export { splitStatements, describeTok, type Statement, type Tok, type Token } from "./lexer";
+export { Affine, Graph, evalAffine, type GraphNode, type Range } from "./graph";
+export {
+    WIR_VERSION,
+    WIR_FUNCTIONS,
+    compileWir,
+    lower,
+    layer,
+    evalDeepWeights,
+    hiddenWidths,
+    paramCount,
+    tapName,
+    toSparseLayers,
+    toDenseLayers,
+    toWeightsJson,
+    type CompileOptions,
+    type CompiledWeightsJson,
+    type DeepAssert,
+    type DeepCompiled,
+    type DeepCost,
+    type DeepProgram,
+    type DeepWeights,
+    type DenseLayerJson,
+    type DenseNetJson,
+    type DenseStencilJson,
+    type GridChannel,
+    type GridSpec,
+    type LayerWeights,
+    type SparseLayerJson,
+    type SparseNetJson,
+    type SparseStencilJson,
+    type StencilWeights,
+    type Tap,
+} from "./compiler";
+export { createNet, createStencil, type WirNet, type WirStencil } from "./runtime";

@@ -37,6 +37,7 @@ USAGE:
   mesha list [options]               List available library objects or scenes
   mesha inspect <id> [options]       Show parameters, ranges, presets, and rules
   mesha export [<id>] [options]      Export one or a batch of GLB models
+  mesha npc <subcmd> [options]       Compile WIR 0.2 NPC AI programs (.npc / .wir)
   mesha scaffold <subcmd> [options]  Scaffold modular WebGPU + WGSL game projects
 ```
 
@@ -131,6 +132,144 @@ mesha scaffold add ecs glb-loader ui-hud inventory dialogue-system --root ./my-g
 mesha scaffold inspect --root ./my-game --json
 mesha scaffold check --root ./my-game
 ```
+
+## NPC AI Compiler
+
+Instead of brittle, deeply nested `if/else` trees, write NPC brains and local grid senses as **WIR 0.2** declarative `.npc` programs (response curves, spatial gradients, scored options, and tie-broken winners) and compile them into exact, zero-dependency ReLU networks. This is our highly recommended approach to NPC AI logic, as it is much more natural and realistic than state machines, 
+nested conditionals, and behavior trees. However, it may require an agent to comprehend.
+
+These NPC programs are very efficient. It's no problem running hundreds of NPCs per second on iGPU.
+
+```bash
+mesha npc compile <file.npc> [options]
+```
+
+NPC OPTIONS:
+```
+  -o, --out <path>           Output JSON path (default: <input>.json)
+  --format <sparse|dense>    Weight JSON layout (default: sparse)
+  --tol <number>             Assert check tolerance (default: 1e-6)
+  --dry-run                  Compile and verify asserts without writing output
+  --json                     Output machine-readable JSON summary
+```
+
+EXAMPLES:
+```bash
+# Compile a tactical NPC brain to sparse JSON (smallest & fastest at runtime)
+npx mesha-cli npc compile ./tests/fixtures/npc/grunt_brain.npc -o ./grunt_brain.json
+
+# Compile a grid sense / pathfinding stencil to dense JSON
+npx mesha-cli npc compile ./tests/fixtures/npc/path.npc --format dense -o ./path.json
+
+# Validate syntax and inline asserts without writing a file
+npx mesha-cli npc compile ./my_npc.npc --dry-run --json
+```
+
+### Writing `.npc` Programs (WIR 0.2)
+
+Every `.npc` file starts with the header `wir 0.2`. Comments start with `#`. Long statements can wrap across indented lines beginning with `+` or `-`. Rational literals like `1/3` are supported.
+
+#### 1. Scalar programs (NPC brains)
+
+Declare bounded scalar inputs with `R1 in [lo, hi]`, build intermediate expressions with `let`, define `output`s, and verify behavior at compile time with `assert`:
+
+```text
+wir 0.2
+
+# Inputs: declare intervals so select() and mul/clip stay bounded & exact
+input hp: R1 in [1, 12]
+input ammo: R1 in [0, 6]
+input dist: R1 in [0, 40]
+input seen: R1 in [0, 1]
+
+# Response curves instead of nested conditionals
+let empty = relu(1 - ammo)
+let fear = 2*relu(8 - hp) + 2*relu(4 - hp) + 7*empty
+let retreat = clip(fear - 3, 0, 10)
+let advance = clip(dist - 8 - fear, -4, 4)
+
+# Score options and pick the winner
+let s_hold = 5*and(seen, ge(ammo, 1), le(dist, 18))
+let s_back = retreat - advance
+let w_hold = gt(s_hold, s_back)
+
+output hold = w_hold
+output flee = not(w_hold)
+output fire = and(seen, ge(ammo, 1), le(dist, 18))
+
+assert fire(10, 4, 12, 1) == 1
+assert fire(10, 0, 12, 1) == 0
+```
+
+All inputs in a program must be either **all `R1`** (scalar MLP) or **all `grid`** (spatial stencil). Declare all `input` statements before any `let` or `output`.
+
+#### 2. Grid programs (sense windows & pathfinding stencils)
+
+A `grid` program defines one cell's local rule, evaluated at every cell `(row, col)` (or only at an NPC's own cell via `evalAt`). Reads use integer offsets `[dy, dx]` in `-16..16` (`[-1, 0]` is one row up, `[0, 1]` is one column right). Specify `pad v` for out-of-bounds reads:
+
+```text
+wir 0.2
+input d: grid in [0, 64] pad 64
+input wall: grid in [0, 1] pad 1
+input goal: grid in [0, 1] pad 0
+
+let best = min(min(d[-1, 0], d[1, 0]), min(d[0, -1], d[0, 1]))
+output d2 = clip(1 + best + 64*wall - 129*goal, 0, 64)
+```
+
+In grid programs, a `let` can also be read at an offset (e.g. `diff[-1, 0]`), which re-lowers its expression with every read shifted by that offset. Note: `assert` and `conserve` are not supported on grid programs.
+
+#### 3. Built-in combinators & operators
+
+Arithmetic: `+`, `-`, `*`, `/` (`/` requires a nonzero constant divisor).
+
+Multiplying two non-constant expressions (`a * b`) works **only when one factor has at most 3 integer values** (integer interval bounds with `hi - lo <= 2`, e.g. `[-1, 1]` grades or `[0, 1]` bits) and the other factor is bounded. For general `bit * value`, use `select(c, value, 0)`.
+
+| Function | Meaning / notes |
+| --- | --- |
+| `relu(x)` | `max(x, 0)`; folded away automatically when its sign is fixed on the domain |
+| `abs(x)` | `|x|` |
+| `unit(x)` | Always emits one hidden unit holding `x` (`relu(x - lo) + lo`); requires a lower bound |
+| `min(a, b, ...)`, `max(a, b, ...)` | 2 or more arguments |
+| `clip(x, lo, hi)` | Clamps `x` to constant bounds `lo <= hi` |
+| `step(x)` | `clip(x, 0, 1)` (0 at `x <= 0`, 1 at `x >= 1`, linear ramp between) |
+| `gt(a, b)`, `ge(a, b)`, `lt(a, b)`, `le(a, b)`, `eq(a, b)` | Step-based comparisons; exact when `a - b` is an integer |
+| `and(a, b, ...)`, `or(a, b, ...)`, `not(a)` | Exact on `{0, 1}` bits |
+| `select(c, a, b)` | `a` when bit `c = 1`, else `b`; requires bounded intervals on `a - b` |
+
+#### 4. Typical NPC design pattern (for agents & humans)
+
+1. **Separate sensing from deciding:** Write a small `grid` sense program (`tactics_sense.npc`, `ant_sense.npc`) that reads local distance/exposure/wall/ally fields and outputs compact gradients (`-1, 0, 1`) and booleans (`0, 1`).
+2. **Write the brain with response curves:** Feed the sense outputs plus internal state (`hp`, `ammo`, `hunger`, previous option one-hot `o0..oN` for inertia) into `relu`/`clip` curves (e.g., `fear`, `approach`, `cover`, `peek`).
+3. **Combine drives × gradients cleanly:** Multiply bounded drives by `{-1, 0, 1}` gradients (`approach*gp0 + cover*gc0 + peek*e0`) — exact in one layer via `mul_small`!
+4. **Pick a deterministic winner (argmax):** Turn each option's score into a unique tie-broken key (`key_i = N * relu(s_i + offset) - bias_i`), compare pairs with `gt(key_i, key_j)`, and emit a one-hot `o2_0..o2_N` via `and(...)`.
+5. **Test with `assert`:** Always pin key edge cases (empty ammo, blocked headings, low HP retreat, tie breaks) with `assert out(v1, v2, ...) == expected` in scalar brains — `mesha npc compile` fails immediately if any assertion disagrees.
+
+Full worked examples live in `tests/fixtures/npc/`:
+- Tactical AI: `tactics_sense.npc`, `grunt_brain.npc`, `rusher_brain.npc`, `sniper_brain.npc`
+- Ant colony AI: `ant_sense.npc`, `ant_brain.npc`
+- Shortest-path stencil: `path.npc`
+
+#### 5. Output format & runtime usage
+
+By default `mesha npc compile` emits **sparse** JSON (`format: "wir-sparse-weights"` or `"wir-sparse-stencil"`), where each layer row stores interleaved `[colIdx, weight, ...]` pairs omitting zeros. Pass `--format dense` for standard `{ W, b }` matrices (`"wir-deep-weights"` / `"wir-stencil-weights"`).
+
+Run compiled networks with the zero-dependency evaluator in `src/npc/wir/runtime.ts` (accepts both sparse and dense JSON):
+
+```ts
+import { createNet, createStencil } from "./src/npc/wir";
+import brainJson from "./grunt_brain.json";
+import senseJson from "./tactics_sense.json";
+
+const brain = createNet(brainJson);
+const sense = createStencil(senseJson);
+
+// Read senses at an NPC's grid cell, or apply to the entire grid:
+const senses = sense.evalAt([dp, dc, exp, wall, ally], height, width, row, col);
+const out = brain.eval(inputs); // Float64Array (reused buffer; copy if keeping)
+```
+
+> **Note:** Not included in the TypeScript v0.2 compiler: `conserve` proofs, WIR 0.1 / 0.3 / codebooks, LP superposition, decompilation, and `.safetensors`/`.npz` binary I/O.
 
 ## PBR Materials
 
